@@ -8,6 +8,11 @@ Each release introduces some changes and new features.
 
 (prepare text for next release)
 
+**Support of dark fibers**
+This release now supports non amplified links between Transceiver and a ROADM (on add/drop ports).
+The link cand be a Fiber, a Fused or a succession of Fibers and Fused.
+Amplifiers are not yet supported on these links.
+
 v3.0
 ====
 
