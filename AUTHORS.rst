@@ -26,6 +26,7 @@ To learn how to contribute, please see CONTRIBUTING.md
 - Jonas Mårtensson (RISE) <jonas.martensson@ri.se>
 - Mattia Cantono (Politecnico di Torino) <mattia.cantono@polito.it>
 - Miguel Garrich (University Catalunya) <miquel.garrich@upct.es>
+- Óscar González de Dios (Telefonica) <oscar.gonzalezdedios@telefonica.com>
 - Raj Nagarajan (Lumentum) <raj.nagarajan@lumentum.com>
 - Renato Ambrosone (Politecnico di Torino) <renato.ambrosone@polito.it>
 - Roberts Miculens (Lattelecom) <roberts.miculens@lattelecom.lv>

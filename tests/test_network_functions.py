@@ -13,10 +13,12 @@ from pathlib import Path
 import pytest
 from numpy.testing import assert_allclose
 from numpy import mean
+from copy import deepcopy
 
 from gnpy.core.exceptions import NetworkTopologyError, ConfigurationError
 from gnpy.core.network import span_loss, build_network, select_edfa, get_node_restrictions, \
-    estimate_srs_power_deviation, add_missing_elements_in_network, get_next_node
+    estimate_srs_power_deviation, add_missing_elements_in_network, get_next_node, \
+    design_network, get_oms_edge_list, get_oms_edge_list_from_egress
 from gnpy.tools.json_io import load_equipment, load_network, network_from_json, load_json
 from gnpy.tools.cli_examples import load_common_data
 from gnpy.tools.worker_utils import designed_network
@@ -25,6 +27,7 @@ from gnpy.core.info import create_input_spectral_information
 from gnpy.core.elements import Fiber, Edfa, Roadm, Multiband_amplifier, Transceiver
 from gnpy.core.parameters import SimParams, EdfaParams, MultiBandParams
 from gnpy.topology.request import PathRequest
+from gnpy.topology.spectrum_assignment import build_oms_list
 
 
 TEST_DIR = Path(__file__).parent
@@ -1030,3 +1033,191 @@ def test_dark_fiber():
             assert internal_path.path_type == "drop"
         else:
             assert internal_path.path_type == "express"
+
+
+def test_parallel_links():
+    """check that design correctly sets degrees associations
+    """
+    (equipment, network) = load_common_data(None, None, None,
+                                            DATA_DIR / 'parallel_omses' / 'topology_parallel_oms_cases.json',
+                                            None, None)
+    network, _, _ = designed_network(equipment, network)
+    roadm = next(n for n in network.nodes() if n.uid == "CASE-1 non-parallel ROADM-A")
+    assert roadm.degree_association == {}
+    roadm = next(n for n in network.nodes() if n.uid == "CASE-2 parallel-2 all-associations ROADM-A")
+    assert roadm.degree_association == {
+        "CASE-2 parallel-2 all-associations pair-1 A-to-B source edfa": "CASE-2 parallel-2 all-associations pair-1 B-to-A destination edfa",   # noqa E501
+        "CASE-2 parallel-2 all-associations pair-2 A-to-B source edfa": "CASE-2 parallel-2 all-associations pair-2 B-to-A destination edfa"  # noqa E501
+    }
+    roadm = next(n for n in network.nodes() if n.uid == "CASE-3 parallel-2 one-association ROADM-B")
+    assert roadm.degree_association == {
+        "CASE-3 parallel-2 one-association pair-1 B-to-A source edfa": "CASE-3 parallel-2 one-association pair-1 A-to-B destination edfa",  # noqa E501
+        "CASE-3 parallel-2 one-association pair-2 B-to-A source edfa": "CASE-3 parallel-2 one-association pair-2 A-to-B destination edfa"  # noqa E501
+    }
+    roadm = next(n for n in network.nodes() if n.uid == "CASE-4 parallel-3 all-associations ROADM-A")
+    assert roadm.degree_association == {
+        "CASE-4 parallel-3 all-associations pair-1 A-to-B source edfa": "CASE-4 parallel-3 all-associations pair-1 B-to-A destination edfa",  # noqa E501
+        "CASE-4 parallel-3 all-associations pair-2 A-to-B source edfa": "CASE-4 parallel-3 all-associations pair-2 B-to-A destination edfa",  # noqa E501
+        "CASE-4 parallel-3 all-associations pair-3 A-to-B source edfa": "CASE-4 parallel-3 all-associations pair-3 B-to-A destination edfa"  # noqa E501
+    }
+    roadm = next(n for n in network.nodes() if n.uid == "CASE-5 parallel-3 one-association ROADM-B")
+    assert roadm.degree_association == {
+        "CASE-5 parallel-3 one-association pair-1 B-to-A source edfa": "CASE-5 parallel-3 one-association pair-1 A-to-B destination edfa",  # noqa E501
+        "CASE-5 parallel-3 one-association pair-2 B-to-A source edfa": "CASE-5 parallel-3 one-association pair-2 A-to-B destination edfa"  # noqa E501
+    }
+    transceiver = next(n for n in network.nodes() if n.uid == "trx external2")
+    assert transceiver.degree_association == {
+        "dark fiber SITE-roadm #1": "dark fiber roadm-SITE #1"
+    }
+    oms_list = build_oms_list(network, equipment)
+
+    assert oms_list[0].el_id_list[0] == "CASE-1 non-parallel ROADM-A"
+    assert oms_list[0].reversed_oms.oms_id == 1
+    assert oms_list[2].el_id_list[0] == "CASE-2 parallel-2 all-associations ROADM-A"
+    assert oms_list[2].reversed_oms.oms_id == 5
+    assert oms_list[23].el_id_list[0] == "CASE-5 parallel-3 one-association ROADM-B"
+    assert oms_list[23].reversed_oms.oms_id == 19
+
+
+def test_missing_pair_parallel_links():
+    """check that design correctly sets degrees associations
+    """
+    (equipment, network) = load_common_data(None, None, None,
+                                            DATA_DIR / 'parallel_omses' / 'topology_parallel_oms_cases.json',
+                                            None, None)
+    roadm = next(n for n in network.nodes() if n.uid == "CASE-5 parallel-3 one-association ROADM-B")
+    assert roadm.degree_association == {
+        'CASE-5 parallel-3 one-association pair-2 B-to-A source edfa': 'CASE-5 parallel-3 one-association pair-2 A-to-B destination edfa'  # noqa E501
+    }
+    roadm.degree_association = {}
+    network, _, _ = designed_network(equipment, network)
+    with pytest.raises(
+            NetworkTopologyError,
+            match="Parallel OMSes: degree CASE-5 parallel-3 one-association pair-2 A-to-B source edfa not found in roadm CASE-5 parallel-3 one-association ROADM-A degrees association"):  # noqa E501
+        build_oms_list(network, equipment)
+
+
+@pytest.mark.parametrize("roadm_uid, degree, paired, msg", [
+    ("CASE-2 parallel-2 all-associations ROADM-A", "CASE-2 parallel-2 all-associations pair-1 A-to-B source edfa",
+     "wrong uid", "has no ingress degree wrong uid"),
+    ("CASE-2 parallel-2 all-associations ROADM-A", "wrong_uid", "toto",
+        "has no egress degree wrong_uid"),
+    ("CASE-2 parallel-2 all-associations ROADM-A", "CASE-2 parallel-2 all-associations pair-1 A-to-B source edfa",
+     "CASE-2 parallel-2 all-associations pair-2 B-to-A destination edfa",
+     "are used more than once"),
+    ("CASE-2 parallel-2 all-associations ROADM-A", "CASE-2 parallel-2 all-associations pair-1 A-to-B source edfa",
+     "CASE-2 C-to-A destination edfa",
+     "are not associated to the same OMS other ends"),
+    ("CASE-5 parallel-3 one-association ROADM-A", "CASE-5 parallel-3 one-association pair-2 A-to-B source edfa",
+     "CASE-5 parallel-3 one-association pair-1 B-to-A destination edfa",
+     "are used more than once"),
+    ("trx external2", "dark fiber SITE-roadm #2", "dark fiber roadm-SITE #1",
+     "are used more than once")
+])
+def test_wrong_pair_parallel_links(roadm_uid, degree, paired, msg):
+    """check that design correctly sets degrees associations
+    """
+    (equipment, network) = load_common_data(None, None, None,
+                                            DATA_DIR / 'parallel_omses' / 'topology_parallel_oms_cases.json',
+                                            None, None)
+    roadm = next(n for n in network.nodes() if n.uid == roadm_uid)
+    roadm.degree_association[degree] = paired
+    with pytest.raises(
+            NetworkTopologyError,
+            match=msg):
+        network, _, _ = designed_network(equipment, network)
+
+
+def test_redesign_on_subgraph_keeps_degree_association():
+    """check that redesign on a subgraph containing only one of the parallel OMSes
+    does not fail and does not modify the associations of the original network
+    """
+    (equipment, network) = load_common_data(None, None, None,
+                                            DATA_DIR / 'parallel_omses' / 'topology_parallel_oms_cases.json',
+                                            None, None)
+    network, _, _ = designed_network(equipment, network)
+    roadms = [n for n in network.nodes() if isinstance(n, Roadm)]
+    before = {r.uid: deepcopy(r.degree_association) for r in roadms}
+
+    roadm_a = next(n for n in network.nodes() if n.uid == "CASE-2 parallel-2 all-associations ROADM-A")
+    roadm_b = next(n for n in network.nodes() if n.uid == "CASE-2 parallel-2 all-associations ROADM-B")
+    degree_uid, paired_uid = next(iter(roadm_a.degree_association.items()))
+    degree = next(n for n in network.nodes() if n.uid == degree_uid)
+    paired = next(n for n in network.nodes() if n.uid == paired_uid)
+    # keep only pair-1 OMS (both directions): pair-2 degrees of the ROADMs are outside the subgraph
+    nodes = {roadm_a, roadm_b}
+    for edge in get_oms_edge_list(degree, network) + get_oms_edge_list_from_egress(paired, network):
+        nodes.update(edge)
+    assert len(roadm_a.degree_association) > 1
+
+    p_db = equipment['SI']['default'].power_dbm
+    nb_channels = automatic_nch(equipment['SI']['default'].f_min,
+                                equipment['SI']['default'].f_max, equipment['SI']['default'].spacing)
+    design_network(pathrequest(p_db, nb_channels=nb_channels), network.subgraph(nodes), equipment,
+                   set_connector_losses=False, verbose=False, redesign=True)
+
+    after = {r.uid: r.degree_association for r in roadms}
+    assert after == before
+
+
+def _fiber_uid(scenario, source, destination, index):
+    return f'{scenario} fiber {source}->{destination} #{index}'
+
+
+def _booster_uid(roadm_uid, fiber_uid):
+    return f'Edfa_booster_{roadm_uid}_to_{fiber_uid}'
+
+
+CASE6 = 'CASE-6 ring-no-edfa'
+CASE7 = 'CASE-7 parallel-no-edfa psd association'
+CASE8 = 'CASE-8 parallel-no-edfa psw no-association'
+
+
+@pytest.mark.parametrize('scenario, roadm, attribute, fibers, values', [
+    # ring of 4 ROADMs, no association, one target per degree on one of the two degrees
+    (CASE6, '1', 'per_degree_pch_psd', [('1', '2', 1)], [4.0e-4]),
+    (CASE6, '2', 'per_degree_pch_psw', [('2', '3', 1)], [4.0e-4]),
+    (CASE6, '3', 'per_degree_pch_out_dbm', [('3', '4', 1)], [-18.0]),
+    (CASE6, '4', 'per_degree_pch_psd', [('4', '1', 1)], [2.5e-4]),
+    # parallel fibers without EDFA, psd targets, with association
+    (CASE7, 'A', 'per_degree_pch_psd', [('A', 'B', 1), ('A', 'B', 2)], [4.0e-4, 2.5e-4]),
+    (CASE7, 'B', 'per_degree_pch_psd', [('B', 'A', 1)], [4.0e-4]),
+    # parallel fibers without EDFA, psw targets, without association
+    (CASE8, 'A', 'per_degree_pch_psw', [('A', 'B', 1)], [4.0e-4]),
+    (CASE8, 'B', 'per_degree_pch_psw', [('B', 'A', 2)], [2.5e-4]),
+])
+def test_booster_insertion_remaps_per_degree_targets(scenario, roadm, attribute, fibers, values):
+    """check that per degree targets keyed with the fiber uid are re-keyed with the inserted booster uid,
+    with or without degree association, for pch, psd and psw targets
+    """
+    (equipment, network) = load_common_data(None, None, None,
+                                            DATA_DIR / 'parallel_omses' / 'topology_parallel_oms_cases.json',
+                                            None, None)
+    # must not raise (AttributeError or NetworkTopologyError from the per degree verification)
+    network, _, _ = designed_network(equipment, network)
+    roadm_uid = f'{scenario} ROADM-{roadm}'
+    node = next(n for n in network.nodes() if n.uid == roadm_uid)
+    targets = getattr(node, attribute)
+    for (source, destination, index), value in zip(fibers, values):
+        fiber_uid = _fiber_uid(scenario, source, destination, index)
+        assert fiber_uid not in targets
+        assert targets[_booster_uid(roadm_uid, fiber_uid)] == value
+    # every degree key is now an inserted booster
+    all_keys = list(node.per_degree_pch_out_dbm) + list(node.per_degree_pch_psd) + list(node.per_degree_pch_psw)
+    assert all(key.startswith('Edfa_booster_') for key in all_keys)
+
+
+def test_booster_insertion_remaps_degree_association():
+    """check that association keys and values are re-keyed with booster and preamp uid (CASE-7)"""
+    (equipment, network) = load_common_data(None, None, None,
+                                            DATA_DIR / 'parallel_omses' / 'topology_parallel_oms_cases.json',
+                                            None, None)
+    network, _, _ = designed_network(equipment, network)
+    roadm_uid = f'{CASE7} ROADM-A'
+    node = next(n for n in network.nodes() if n.uid == roadm_uid)
+    expected = {}
+    for index in (1, 2):
+        egress = _fiber_uid(CASE7, 'A', 'B', index)
+        ingress = _fiber_uid(CASE7, 'B', 'A', index)
+        expected[_booster_uid(roadm_uid, egress)] = f'Edfa_preamp_{roadm_uid}_from_{ingress}'
+    assert node.degree_association == expected
