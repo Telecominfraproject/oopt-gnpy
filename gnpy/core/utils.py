@@ -951,3 +951,20 @@ def array_contains_infinite_value(my_array: Union[List, array]) -> bool:
     :rtype: bool
     """
     return any(isinf(i) for i in my_array)
+
+
+def _format_items(items: List[Union[str, List[str], tuple[str, str]]]):
+    """Format a list of items (strings or (from, to) pairs) into a string, one item per line.
+
+    >>> print(_format_items(['Lu', 'Paris']))
+     - Lu
+     - Paris
+    >>> print(_format_items([('A', 'B'), ['C', 'D']]))
+     - A -> B
+     - C -> D
+    >>> _format_items([])
+    ''
+    """
+    return '\n'.join(
+        f' - {item[0]} -> {item[1]}' if isinstance(item, (tuple, list)) else f' - {item}'
+        for item in items)
