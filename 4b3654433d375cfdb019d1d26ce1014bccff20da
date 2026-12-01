@@ -72,6 +72,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "c9d37d0f_75910a8a",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 4
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:01:49Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "e6f72c9f_6fee28a5",
+      "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "6eeb3a41_49388ff7",
@@ -85,6 +103,24 @@
       "writtenOn": "2026-11-18T21:28:42Z",
       "side": 1,
       "message": "Nits: _format_items uses len(items[0]) \u003d\u003d 2 as a list-vs-string test, which mangles 2-char city names and IndexErrors on an empty list; NODES/LINKS/EQPTS/ROADMS_COLUMN (lines 1799-1806) were all bumped to 18 with no note on why; and the Eqpt-endpoint error says \"not defined in the Nodes sheet\" but actually checks the Links sheet.",
+      "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ee95c9eb_e0deeb67",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 419,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:01:49Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "6eeb3a41_49388ff7",
       "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
@@ -106,6 +142,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "a9b18cdf_90d04f98",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1259,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:01:49Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "f9e82645_9f2fae5b",
+      "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "7bcbe9f8_6c267d99",
@@ -119,6 +173,24 @@
       "writtenOn": "2026-11-18T21:28:42Z",
       "side": 1,
       "message": "Behavior change: the previous code warned and auto-converted an ILA/FUSED with ≠2 neighbors into a ROADM; now it hard-errors. Reasonable, but it\u0027s a breaking change for topologies that relied on the auto-conversion and isn\u0027t mentioned in the commit message / release notes. Worth documenting.",
+      "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ddd68167_8fb8230b",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1407,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:01:49Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "7bcbe9f8_6c267d99",
       "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
@@ -140,6 +212,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "3d41ce7c_c329dfe4",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1593,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:01:49Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "2d7ab964_96f02352",
+      "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "927669bf_254069b8",
@@ -153,6 +243,24 @@
       "writtenOn": "2026-11-18T21:28:42Z",
       "side": 1,
       "message": "For a parallel ILA this branch returns the first eqpt row\u0027s amps for every pair — the pair id only flips direction, it doesn\u0027t select the row. Both pair-0 and pair-1 spans get wired through the same (pair-0) EDFA pair; any extra eqpt row\u0027s amp elements are created but orphaned (with a single row, pair-1 silently reuses pair-0\u0027s amps, no warning). GNPY would compute gain/OSNR as if the parallel OMSes shared one amplifier. No test covers parallel-ILA + Eqpt.",
+      "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "527c7c12_7462fad2",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1611,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:01:49Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "927669bf_254069b8",
       "revId": "4b3654433d375cfdb019d1d26ce1014bccff20da",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
