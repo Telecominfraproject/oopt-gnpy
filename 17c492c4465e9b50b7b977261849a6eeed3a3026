@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c55ccc64_2f281bcb",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-01T14:03:11Z",
+      "side": 1,
+      "message": "@Oscar: I have adressed all your remarks. Would you accept to be co-author ?",
+      "revId": "17c492c4465e9b50b7b977261849a6eeed3a3026",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
