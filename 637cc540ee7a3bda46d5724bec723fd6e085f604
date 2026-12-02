@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "05ff9027_ff8c0b27",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 6
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-02T14:49:30Z",
+      "side": 1,
+      "message": "Verified patch set 6 — all review comments addressed:\n \n - Mixed-orientation parallel rows: fixed by normalize_link_orientations() (first-row-wins, value-aware flip, logged per re-oriented row); the new Plouzané↔Conquet case covers ROADM-ROADM mixed orientation.\n - Parallel ILA + Eqpt: pair-id guard is correct — pair-1 fibers now wire through pair-1 amps.\n - ILA/FUSED neighbor rule: documented, error message clarified.\n - Dead code: removed.\n  \n  Two cosmetic leftovers (French comment ~convert.py:1295; \"Nodes sheet\" wording in the links-validation messages) — not blocking.\n  \n  \n There is another issue I found, which I think can be moved to a separate issue: (FUSED node + Eqpt row: splice point dropped, fibers chained direct) \n as it does not affect the ROADM/ILA parallel flows.\n  \n Verified on real topologies: OB 1 file now converts as-is  and a new unified OB 2 Excel (146 nodes, 199 cables inclulding triple-parallel groups, 18 ILA Eqpt rows) converts clean and simulates. \n  \n  Approving.",
+      "revId": "637cc540ee7a3bda46d5724bec723fd6e085f604",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}

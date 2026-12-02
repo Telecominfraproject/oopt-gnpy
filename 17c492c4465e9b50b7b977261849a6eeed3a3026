@@ -16,6 +16,24 @@
       "message": "@Oscar: I have adressed all your remarks. Would you accept to be co-author ?",
       "revId": "17c492c4465e9b50b7b977261849a6eeed3a3026",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ba3df3f2_d3ff2343",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-02T14:49:30Z",
+      "side": 1,
+      "message": "Hi Esther! Thanks! OK, it will be the first contribution 🙂",
+      "parentUuid": "c55ccc64_2f281bcb",
+      "revId": "17c492c4465e9b50b7b977261849a6eeed3a3026",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
   ]
 }
