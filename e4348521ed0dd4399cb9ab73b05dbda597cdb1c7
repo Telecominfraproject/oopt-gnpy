@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "2dd722ad_540ff909",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 3
+      },
+      "lineNbr": 11,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-02T14:23:32Z",
+      "side": 1,
+      "message": "missing a e",
+      "revId": "e4348521ed0dd4399cb9ab73b05dbda597cdb1c7",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
