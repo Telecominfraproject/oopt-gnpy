@@ -1,0 +1,55 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "dc482479_9784404f",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-02T15:22:19Z",
+      "side": 1,
+      "message": "The feature has been verified (806 tests pass; 2routes + parallel_links resolution is a real improvement, and thanks for cleaning up the orphaned logs_path_requests_parallel). One blocking bug in corresp_names: the links loop uses pair_string(my_e) — my_e is the stale variable from the eqpts loop above, not the link being iterated.",
+      "revId": "f597f99f8fdbfd2bc168f57042938260cd35bf47",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "744d96ba_d9596cba",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 5
+      },
+      "lineNbr": 1008,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-02T15:22:19Z",
+      "side": 1,
+      "message": "Nit: the other three loops got a break after the first match; this one doesn\u0027t, so corresp_ila accumulates duplicates (4 of 8 entries for a parallel ILA city in my probe). Harmless for now — consider a break for consistency.",
+      "revId": "f597f99f8fdbfd2bc168f57042938260cd35bf47",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "cb853095_74eb9e27",
+        "filename": "gnpy/tools/convert.py",
+        "patchSetId": 5
+      },
+      "lineNbr": 1016,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-02T15:22:19Z",
+      "side": 1,
+      "message": "Blocking: my_e here is the loop variable of the for my_e in eqpts: above; this loop iterates my_l. Two failure modes (both reproduced with minimal xlsx, pass on the parent):\n  1. File with no Eqpt rows (sheet absent/empty) → UnboundLocalError: my_e → the entire service flow crashes (path_requests_run, --service).\n  2. Last Eqpt row with pair_id ≥ 1 → every name here gets that suffix, so pair-0 Edfa_*_roadm names are silently dropped from corresponding ila (only names matching the last eqpt row\u0027s pair survive).\n  With pair_string(my_l) (4 occurrences: 1016/1017/1029/1030) both are fixed and a parallel-ILA probe shows the expected pair-0 + pair-1 union.",
+      "revId": "f597f99f8fdbfd2bc168f57042938260cd35bf47",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
