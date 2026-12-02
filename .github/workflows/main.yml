@@ -140,9 +140,11 @@ jobs:
             python_version: "3.11"
           - os: windows-2025
             python_version: "3.12"
-          - os: macos-14
-            python_version: "3.12"
           - os: macos-15
+            python_version: "3.11"
+          - os: macos-15
+            python_version: "3.12"
+          - os: macos-26
             python_version: "3.12"
 
   paywalled-platforms:
@@ -163,5 +165,5 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14-xlarge # Apple M-series CPU
+          - os: macos-15-xlarge # Apple M-series CPU
             python_version: "3.12"
