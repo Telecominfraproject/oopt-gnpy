@@ -22,6 +22,30 @@
       },
       "revId": "0d324218b5343e7416145636100b207ee843b392",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "173fa7c2_8246a497",
+        "filename": "gnpy/core/science_utils.py",
+        "patchSetId": 1
+      },
+      "lineNbr": 234,
+      "author": {
+        "id": 1038014
+      },
+      "writtenOn": "2026-12-03T13:50:45Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "cf461ec2_3843f334",
+      "range": {
+        "startLine": 196,
+        "startChar": 8,
+        "endLine": 234,
+        "endChar": 20
+      },
+      "revId": "0d324218b5343e7416145636100b207ee843b392",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
   ]
 }
