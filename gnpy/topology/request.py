@@ -467,7 +467,7 @@ def propagate_and_optimize_mode(path, req, equipment):
                 msg = f'Request: {req.request_id} contains a unexpected initial_spectrum.'
                 raise ServiceError(msg)
             # penalties are added after propagation because they impact only the transceiver (receiver part)
-            tx_power = dbm2watt(this_tx_power_dbm) if this_tx_power_dbm else req.power
+            tx_power = dbm2watt(this_tx_power_dbm) if this_tx_power_dbm is not None else req.power
             spc_info = create_input_spectral_information(f_min=req.f_min, f_max=req.f_max,
                                                          roll_off=equipment['SI']['default'].roll_off,
                                                          baud_rate=this_br, spacing=req.spacing,
