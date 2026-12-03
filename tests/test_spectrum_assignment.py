@@ -107,6 +107,18 @@ def test_oms(setup):
             assert elem.uid == oms.el_id_list[i + 1]
 
 
+def test_oms_ignores_transceiver_without_egress(equipment):
+    network = load_network(NETWORK_FILENAME, equipment)
+    expected_sections = [oms.el_id_list for oms in build_oms_list(deepcopy(network), equipment)]
+    roadm = next(node for node in network if isinstance(node, Roadm))
+    spare = Transceiver(uid='trx spare')
+    network.add_edge(roadm, spare)
+
+    actual_sections = [oms.el_id_list for oms in build_oms_list(network, equipment)]
+
+    assert actual_sections == expected_sections
+
+
 @pytest.mark.parametrize('nval', [0, 10, -255])
 @pytest.mark.parametrize('mval', [1, 8])
 def test_acceptable_values(nval, mval, setup):
