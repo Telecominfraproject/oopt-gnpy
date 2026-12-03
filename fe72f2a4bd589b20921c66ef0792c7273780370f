@@ -1,0 +1,191 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "18dae955_0b85e2c8",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 4
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "Thank you very much for this feature — pairing parallel OMSes through degree associations, with the missing end-point declarations inferred at build time, is a clean approach, and the new test cases cover the interesting scenarios well.\n\n  I verified the change end-to-end  and a set of issues appeard, all detailed in the inline comments and partially addressed (suggestion of code changes or line-by line detail in one case):\n  - add_roadm_booster: per-degree remap wrote to non-existent attributes and was skipped for unassociated roadms.\n  - redesign wiped degree associations from the parent network (subgraph views share element objects); The proposed fix skips entries outside the redesign graph instead.\n  - transceiver degree associations (see inline).\n  - minor: unreferenced test data, docstring.\n  \n  Full test suite passed with these fixes in.",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "a78b3402_12da373b",
+        "filename": "gnpy/core/elements.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 180,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "Nit: Transceiver degree-association is half-wired and currently unusable from JSON input: \n  - Python accepts it: Transceiver.__init__ reads params.degree_association, and reversed_oms() consults oms.el_list[0].degree_association for trx-starting OMSes.\n  - YANG rejects it: degree-association is only defined in roadm-params; transceivers go through roadm-trx-params, which is gated by when \"../type \u003d \n  \u0027gnpynt:Roadm\u0027\" (verified: libyang LY_EVALID on load).\n  - Transceiver.to_json doesn\u0027t emit it, and set_degree_association() never runs for transceivers.\n  \n  This only matters for parallel dark fibers between the same ROADM and the same transceiver. If external transceivers are constrained to a single fiber by design, that case cannot occur (all trx-ending OMSes auto-pair via the single-candidate rule) — but nothing enforces that invariant, and a topology violating it today fails with the ambiguity error pointing at a field the input model rejects (dead end).\n  \n  Could you clarify the intent?\n  1. If parallel dark fibers to one transceiver should be supported, then you need to complete the wiring: move list degree-association from roadm-params to roadm-trx-params (the\n  leafref ../../../../elements/uid stays valid at the same depth — per_degree_design_bands_targets.degree_uid already uses it there), call set_degree_association() for transceivers in build_network() (the helper is already Union[Roadm, Transceiver]), and emit the association in Transceiver.to_json().\n  2. One fiber per external transceiver is a design rule -\u003e enforce it with a clear validation error, and drop the transceiver-side association code (or keep it and document the invariant).\n  \n  Happy to go with whichever — it\u0027s a nit either way. In my view, option 2 captures real scenarios and coud be enough, but option 1 might address other scenarios.",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "0f1a198c_6a1174bb",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1758,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "Two problems in this block:\n  1. per_degree_pch_psw_dbm / per_degree_pch_psd_dbm don\u0027t exist on Roadm (elements.py defines per_degree_pch_psw / per_degree_pch_psd). Reproduced: a \n  roadm with a degree-association and per_degree_psd_out_mWperGHz (or ...SlotWidth) targets keyed by a fiber degree that receives an autodesigned \n  booster → AttributeError at load. The out_dbm branch works (control: key correctly remapped to Edfa_booster_...). The CASE topology can\u0027t catch this —\n  its degrees are explicit edfas, so no booster is ever inserted.\n  2. The remap only runs when the degree has an association. On roadms without associations, per-degree targets keyed by pre-autodesign degrees are left\n  stale and the new verification in set_roadm_per_degree_targets now hard-errors — on the parent commit the same file designs fine (target silently \n  ignored; verified by A/B). \n  \n  Suggested changes below: Please note that solution for 2 is the de-nesting, the per-degree if/elif chain has to run for every degree that gets a booster, at the same level as — not inside — if next_node.uid in roadm.degree_association:. As written, the remap is only reachable for associated degrees; on a roadm without associations, a per-degree target keyed by the pre-autodesign fiber uid stays stale and the new set_roadm_per_degree_targets verification raises (the same file designs fine on the parent, target silently ignored). De-nested, the key is remapped so verification passes and the target applies. I tried to put suggestions later, but the de-nesting it might be better that you do it properly (in the editor here is hard to guess how much spaces need to be removed. \n``` \n   if next_node.uid in roadm.degree_association:\n       roadm.degree_association[amp.uid] \u003d roadm.degree_association.pop(next_node.uid)\n   # per-degree remap independent of association:\n   if next_node.uid in roadm.per_degree_pch_out_dbm:\n       roadm.per_degree_pch_out_dbm[amp.uid] \u003d roadm.per_degree_pch_out_dbm.pop(next_node.uid)\n   elif next_node.uid in roadm.per_degree_pch_psw:\n       roadm.per_degree_pch_psw[amp.uid] \u003d roadm.per_degree_pch_psw.pop(next_node.uid)\n   elif next_node.uid in roadm.per_degree_pch_psd:\n       roadm.per_degree_pch_psd[amp.uid] \u003d roadm.per_degree_pch_psd.pop(next_node.uid)```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "46486d4c_2e32fd80",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1761,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "```suggestion\n        if next_node.uid in roadm.per_degree_pch_out_dbm:\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "0fc6371d_e39fee80",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1762,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "```suggestion\n            roadm.per_degree_pch_out_dbm[amp.uid] \u003d roadm.per_degree_pch_out_dbm.pop(next_node.uid)\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "f7715bc0_aef9444c",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1763,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "```suggestion\n        elif next_node.uid in roadm.per_degree_pch_psw:\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "7b194eac_4a65bfb0",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1764,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "```suggestion\n            roadm.per_degree_pch_psw[amp.uid] \u003d roadm.per_degree_pch_psw.pop(next_node.uid)\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "276ae6b4_277086fc",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1765,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "```suggestion\n        elif next_node.uid in roadm.per_degree_pch_psd:\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "187947f0_3e10a52d",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1766,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "```suggestion\n            roadm.per_degree_pch_psd[amp.uid] \u003d roadm.per_degree_pch_psd.pop(next_node.uid)\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "48f90147_77af00c5",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 2222,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "This wipe destroys the user\u0027s degree associations on the ORIGINAL network: both redesign call sites (power sweep in worker_utils.py, legacy disjunction in request.py) pass network.subgraph(...), a networkx view whose element objects are shared with the parent. After a single planning/power-sweep run the associations are gone, so a --save_network afterwards silently loses them and the reload fails on the parallel OMSes with \"Please add \ndegree-association in the end points\".\n  \n  Note the wipe cannot simply be deleted: set_degree_association() then hard-fails with \"has no egress degree\" on the subgraph, because a roadm on the path keeps associations whose paired degrees are outside the path (its other parallel OMSes).\n  \n  Fix (verified): drop the wipe (lines 2222-2225) and make set_degree_association() skip — not drop, not error — entries whose degree/paired-degree is not a node of the graph when redesign\u003dTrue:\n  - set_degree_association(node, network, redesign\u003dFalse); under redesign, `continue` on entries outside graph_uids (dict left untouched)\n  - build_network passes redesign at the call site\n\nTo make it easier to follow:  \n```\n 1. Line 2156 — Replace the signature (1 line → 2 lines):\n     - Delete: def set_degree_association(node: Union[elements.Roadm, elements.Transceiver], network: DiGraph):\n     - Add:\n  def set_degree_association(node: Union[elements.Roadm, elements.Transceiver], network: DiGraph,\n                             redesign: bool \u003d False):\n  2. Docstring, after line 2162 (the :type network: DiGraph line) — optional, 2 lines:\n      :param redesign: when redesigning a (sub)graph, entries whose degrees are not part of it\n          cannot be validated here and are left untouched\n      :type redesign: bool\n  3. After line 2165 — Add 1 line, and add 2 lines to the top inside the loop (after line 2166):\n     - After     node_from_degrees \u003d [n.uid for n in network.predecessors(node)] add:\n           graph_uids \u003d {n.uid for n in network.nodes()}\n     - After     for degree_uid, paired_degree_uid in node.degree_association.items(): add (8-space indent):\n          if redesign and (degree_uid not in graph_uids or paired_degree_uid not in graph_uids):\n              continue\n  4. Line 2222-2225 — Delete the wipe:\n      if redesign:\n          for node in roadms:\n              # remove all degrees associations\n              node.degree_association \u003d {}\n     (and the trailing blank line)\n  5. Line 2243 — Replace         set_degree_association(roadm, network) with         set_degree_association(roadm, network, redesign).\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "84767bf8_f21aee5f",
+        "filename": "tests/data/parallel_omses/all_cases_services.json",
+        "patchSetId": 4
+      },
+      "lineNbr": 1,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-03T13:55:45Z",
+      "side": 1,
+      "message": "NIT — dead test data: tests/data/parallel_omses/all_cases_services.json is not referenced by any test or code. Either add the test that consumes it, or drop it from this patch.",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
