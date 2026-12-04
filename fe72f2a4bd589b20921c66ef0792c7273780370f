@@ -35,6 +35,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "003d5971_3c8f0936",
+        "filename": "gnpy/core/elements.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 180,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Thanks for the review! I prefer option 1 as it can handle two parallel dark fibers between an external transceiver and a ROADM, for redundancy. I have completed the code accordingly, and added some tests. This also anables me to see another bug and correct it: when only one side declares the association, there was no verification. Now wrong associations on the one side should be catched (duplication for example).",
+      "parentUuid": "a78b3402_12da373b",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "0f1a198c_6a1174bb",
@@ -48,6 +66,24 @@
       "writtenOn": "2026-12-03T13:55:45Z",
       "side": 1,
       "message": "Two problems in this block:\n  1. per_degree_pch_psw_dbm / per_degree_pch_psd_dbm don\u0027t exist on Roadm (elements.py defines per_degree_pch_psw / per_degree_pch_psd). Reproduced: a \n  roadm with a degree-association and per_degree_psd_out_mWperGHz (or ...SlotWidth) targets keyed by a fiber degree that receives an autodesigned \n  booster → AttributeError at load. The out_dbm branch works (control: key correctly remapped to Edfa_booster_...). The CASE topology can\u0027t catch this —\n  its degrees are explicit edfas, so no booster is ever inserted.\n  2. The remap only runs when the degree has an association. On roadms without associations, per-degree targets keyed by pre-autodesign degrees are left\n  stale and the new verification in set_roadm_per_degree_targets now hard-errors — on the parent commit the same file designs fine (target silently \n  ignored; verified by A/B). \n  \n  Suggested changes below: Please note that solution for 2 is the de-nesting, the per-degree if/elif chain has to run for every degree that gets a booster, at the same level as — not inside — if next_node.uid in roadm.degree_association:. As written, the remap is only reachable for associated degrees; on a roadm without associations, a per-degree target keyed by the pre-autodesign fiber uid stays stale and the new set_roadm_per_degree_targets verification raises (the same file designs fine on the parent, target silently ignored). De-nested, the key is remapped so verification passes and the target applies. I tried to put suggestions later, but the de-nesting it might be better that you do it properly (in the editor here is hard to guess how much spaces need to be removed. \n``` \n   if next_node.uid in roadm.degree_association:\n       roadm.degree_association[amp.uid] \u003d roadm.degree_association.pop(next_node.uid)\n   # per-degree remap independent of association:\n   if next_node.uid in roadm.per_degree_pch_out_dbm:\n       roadm.per_degree_pch_out_dbm[amp.uid] \u003d roadm.per_degree_pch_out_dbm.pop(next_node.uid)\n   elif next_node.uid in roadm.per_degree_pch_psw:\n       roadm.per_degree_pch_psw[amp.uid] \u003d roadm.per_degree_pch_psw.pop(next_node.uid)\n   elif next_node.uid in roadm.per_degree_pch_psd:\n       roadm.per_degree_pch_psd[amp.uid] \u003d roadm.per_degree_pch_psd.pop(next_node.uid)```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f6d0d610_d2da15e0",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1758,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "0f1a198c_6a1174bb",
       "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
@@ -69,6 +105,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "74c02c12_bbb913e4",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1761,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "46486d4c_2e32fd80",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "0fc6371d_e39fee80",
@@ -82,6 +136,24 @@
       "writtenOn": "2026-12-03T13:55:45Z",
       "side": 1,
       "message": "```suggestion\n            roadm.per_degree_pch_out_dbm[amp.uid] \u003d roadm.per_degree_pch_out_dbm.pop(next_node.uid)\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c24e4b79_6014dca3",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1762,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "0fc6371d_e39fee80",
       "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
@@ -103,6 +175,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "d2e3a79b_164b23aa",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1763,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "f7715bc0_aef9444c",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "7b194eac_4a65bfb0",
@@ -116,6 +206,24 @@
       "writtenOn": "2026-12-03T13:55:45Z",
       "side": 1,
       "message": "```suggestion\n            roadm.per_degree_pch_psw[amp.uid] \u003d roadm.per_degree_pch_psw.pop(next_node.uid)\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "a73baf98_e2465942",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1764,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "7b194eac_4a65bfb0",
       "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
@@ -137,6 +245,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "fef71e35_327f5206",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1765,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "276ae6b4_277086fc",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "187947f0_3e10a52d",
@@ -150,6 +276,24 @@
       "writtenOn": "2026-12-03T13:55:45Z",
       "side": 1,
       "message": "```suggestion\n            roadm.per_degree_pch_psd[amp.uid] \u003d roadm.per_degree_pch_psd.pop(next_node.uid)\n```",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "95975073_1e7bded0",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 1766,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "187947f0_3e10a52d",
       "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
@@ -171,6 +315,24 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "d17761d2_9480d969",
+        "filename": "gnpy/core/network.py",
+        "patchSetId": 4
+      },
+      "lineNbr": 2222,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "48f90147_77af00c5",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "84767bf8_f21aee5f",
@@ -184,6 +346,24 @@
       "writtenOn": "2026-12-03T13:55:45Z",
       "side": 1,
       "message": "NIT — dead test data: tests/data/parallel_omses/all_cases_services.json is not referenced by any test or code. Either add the test that consumes it, or drop it from this patch.",
+      "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "0a6608a5_fd600846",
+        "filename": "tests/data/parallel_omses/all_cases_services.json",
+        "patchSetId": 4
+      },
+      "lineNbr": 1,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:04Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "84767bf8_f21aee5f",
       "revId": "fe72f2a4bd589b20921c66ef0792c7273780370f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
