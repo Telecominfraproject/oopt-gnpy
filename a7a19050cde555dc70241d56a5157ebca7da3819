@@ -35,6 +35,23 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "bffe83ce_7edbe132",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 6
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T15:51:16Z",
+      "side": 1,
+      "message": "Thanks!",
+      "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "775debf2_60f746da",
@@ -48,6 +65,24 @@
       "writtenOn": "2026-12-04T14:37:36Z",
       "side": 1,
       "message": "Minor: degree-association now is under roadm-trx-params (used by both ROADM and Transceiver), so this description should mirror the paired-degree wording ROADM/Transceiver.\n```suggestion\n          \"UID of the element adjacent to the ROADM/Transceiver.\";\n```",
+      "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ad490124_43fdfda9",
+        "filename": "gnpy/yang/gnpy-network-topology@2026-09-04.yang",
+        "patchSetId": 6
+      },
+      "lineNbr": 596,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T15:51:16Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "775debf2_60f746da",
       "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
