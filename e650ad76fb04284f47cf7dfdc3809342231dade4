@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "b50cdd6a_3a732b34",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:37:11Z",
+      "side": 1,
+      "message": "Looks good to me! I think the changes in numbers in the csv file are probably related to the change of starting channel  #0 for release v3.0",
+      "revId": "e650ad76fb04284f47cf7dfdc3809342231dade4",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
