@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8134b532_52cd73d7",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 6
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-04T13:49:58Z",
+      "side": 1,
+      "message": "Thanks a lot for catching all these bugs! Hope I did not miss anything else.",
+      "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
