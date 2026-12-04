@@ -16,6 +16,40 @@
       "message": "Thanks a lot for catching all these bugs! Hope I did not miss anything else.",
       "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "9593e091_8ad44182",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 6
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-04T14:37:36Z",
+      "side": 1,
+      "message": "Thanks a lot for the rework!!! I reverified patch ps6 against every point from the previous review and everything looks good:\n  - Booster per-degree remap — attribute names corrected. \n  - Verified across psd/psw/out-db, with and without association.\n  - Redesign wipe — removed\n  - Transceiver degree-association — fully wired\n  - Cleanup — dead all_cases_services.json removed;\n   \n  Nice extras: the duplicate-paired-degree and cross-end consistency validations + the new regression cases.\n  \n  Just one minor nit (the YANG degree description), noted inline.\n  \n  Thanks again!!",
+      "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "775debf2_60f746da",
+        "filename": "gnpy/yang/gnpy-network-topology@2026-09-04.yang",
+        "patchSetId": 6
+      },
+      "lineNbr": 596,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-04T14:37:36Z",
+      "side": 1,
+      "message": "Minor: degree-association now is under roadm-trx-params (used by both ROADM and Transceiver), so this description should mirror the paired-degree wording ROADM/Transceiver.\n```suggestion\n          \"UID of the element adjacent to the ROADM/Transceiver.\";\n```",
+      "revId": "a7a19050cde555dc70241d56a5157ebca7da3819",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
   ]
 }
