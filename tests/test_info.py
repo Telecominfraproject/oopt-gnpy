@@ -13,6 +13,7 @@ import pytest
 from numpy import array, zeros, ones, linspace
 from numpy.testing import assert_array_equal, assert_allclose
 from gnpy.core.info import create_arbitrary_spectral_information, create_input_spectral_information
+from gnpy.core.info import demuxed_spectral_information, muxed_spectral_information
 from gnpy.core.exceptions import SpectrumError
 from gnpy.core.utils import dbm2watt, watt2dbm
 
@@ -181,3 +182,28 @@ def test_spectral_information_total_power():
 
     si_sum_signal_expected = 0.08955445544554462
     assert_allclose(watt2dbm(sum(si.signal)), watt2dbm(si_sum_signal_expected), atol=tol_db, rtol=0.0)
+
+
+def test_demux_reuses_only_an_owned_full_band_spectrum():
+    spectrum = create_input_spectral_information(
+        f_min=193e12, f_max=193.15e12, roll_off=0.15, baud_rate=32e9,
+        spacing=50e9, tx_osnr=40, tx_power=1e-3,
+    )
+    whole = {'f_min': 192.95e12, 'f_max': 193.2e12}
+    left = {'f_min': 192.95e12, 'f_max': 193.075e12}
+    right = {'f_min': 193.075e12, 'f_max': 193.2e12}
+    empty = {'f_min': 194e12, 'f_max': 195e12}
+    assert demuxed_spectral_information(spectrum, whole, reuse_input=True) is spectrum
+    assert demuxed_spectral_information(spectrum, empty, reuse_input=True) is None
+
+    copied = demuxed_spectral_information(spectrum, whole)
+    copied.apply_gain_db(1)
+    assert_allclose(spectrum.pch, 1e-3)
+    split = [demuxed_spectral_information(spectrum, band, reuse_input=True) for band in (left, right)]
+    recombined = muxed_spectral_information(split)
+    assert_array_equal(recombined.frequency, spectrum.frequency)
+    assert_array_equal(recombined.label, spectrum.label)
+    assert_allclose(recombined.pch, spectrum.pch)
+    split[0].apply_gain_db(1)
+    assert_allclose(split[1].pch, 1e-3)
+    assert_allclose(spectrum.pch, 1e-3)

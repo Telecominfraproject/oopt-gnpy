@@ -1830,7 +1830,7 @@ class Edfa(_Node):
         self.pch_out_dbm = spectral_info.pch_dbm
         self.propagated_labels = spectral_info.label
 
-    def __call__(self, spectral_info):
+    def __call__(self, spectral_info, *, reuse_input=False):
         """Propagate through the amplifier.
 
         :param spectral_info: The spectral information object.
@@ -1840,7 +1840,7 @@ class Edfa(_Node):
         """
         # filter out carriers outside the amplifier band
         band = next(b for b in self.params.bands)
-        spectral_info = demuxed_spectral_information(spectral_info, band)
+        spectral_info = demuxed_spectral_information(spectral_info, band, reuse_input=reuse_input)
         if spectral_info is None:
             raise ValueError(f'Amp {self.uid} Defined propagation band does not match amplifiers band.')
         self.propagate(spectral_info)
@@ -1910,7 +1910,7 @@ class Multiband_amplifier(_Node):
             si = demuxed_spectral_information(spectral_info, amp.params.bands[0])
             # if spectral_info frequencies are outside amp band, si is None
             if si:
-                si = amp(si)
+                amp.propagate(si)
                 out_si.append(si)
             else:
                 amp._reset_propagation_results()

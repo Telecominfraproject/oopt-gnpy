@@ -409,14 +409,14 @@ def compute_constrained_path(network, req):
     return total_path
 
 
-def filter_si(path: list, equipment: Dict, si: SpectralInformation) -> SpectralInformation:
+def filter_si(path: list, equipment: Dict, si: SpectralInformation, *, reuse_input=False) -> SpectralInformation:
     """Filter spectral information based on the amplifiers common range"""
     # First retrieve f_min, f_max spectrum according to amplifiers' spectrum on the path
     common_range = find_elements_common_range(path, equipment)
     # filter out frequencies that should not be created
     filtered_si = []
     for band in common_range:
-        temp = demuxed_spectral_information(si, band)
+        temp = demuxed_spectral_information(si, band, reuse_input=reuse_input and len(common_range) == 1)
         if temp:
             filtered_si.append(temp)
     if not filtered_si:
@@ -440,7 +440,7 @@ def propagate(path, req, equipment):
             rx_channel_power_max_dbm=req.rx_channel_power_max_dbm,
             detailed_rx=req.detailed_rx, delta_pdb=req.offset_db)
     # filter out frequencies that should not be created
-    si = filter_si(path, equipment, si)
+    si = filter_si(path, equipment, si, reuse_input=True)
     roadm_osnr = []
     si = path[0](si, role=TransceiverRole.EMITTER)
     for previous, element, next_element in zip(path[:-2], path[1:-1], path[2:]):
@@ -448,6 +448,8 @@ def propagate(path, req, equipment):
             si = element(si, degree=next_element.uid, from_degree=previous.uid)
             roadm_osnr.append(element.get_impairment('roadm-osnr', si.frequency,
                                                      from_degree=previous.uid, degree=next_element.uid))
+        elif isinstance(element, elements.Edfa):
+            si = element(si, reuse_input=True)
         else:
             si = element(si)
     si = path[-1](si, role=TransceiverRole.RECEIVER)
@@ -496,7 +498,7 @@ def propagate_and_optimize_mode(path, req, equipment):
                                                          baud_rate=this_br, spacing=req.spacing,
                                                          delta_pdb=this_offset, tx_osnr=req.tx_osnr,
                                                          tx_power=tx_power)
-            spc_info = filter_si(path, equipment, spc_info)
+            spc_info = filter_si(path, equipment, spc_info, reuse_input=True)
             roadm_osnr = []
             # mode is not yet fully determined, we propagate once for all modes having the same baudrate and offset
 
@@ -507,6 +509,8 @@ def propagate_and_optimize_mode(path, req, equipment):
                     spc_info = element(spc_info, degree=next_element.uid, from_degree=previous.uid)
                     roadm_osnr.append(element.get_impairment('roadm-osnr', spc_info.frequency,
                                                              from_degree=previous.uid, degree=next_element.uid))
+                elif isinstance(element, elements.Edfa):
+                    spc_info = element(spc_info, reuse_input=True)
                 else:
                     spc_info = element(spc_info)
 

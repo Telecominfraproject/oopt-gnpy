@@ -477,13 +477,15 @@ def is_in_band(frequency: array, slot_width: array, band: dict) -> array:
     return (frequency - slot_width / 2 >= band['f_min']) * (frequency + slot_width / 2 <= band['f_max']) == 1
 
 
-def demuxed_spectral_information(input_si: SpectralInformation, band: dict) -> Optional[SpectralInformation]:
-    """extract a si based on band
-    """
+def demuxed_spectral_information(input_si: SpectralInformation, band: dict, *,
+                                 reuse_input=False) -> Optional[SpectralInformation]:
+    """Extract a band. Reuse an owned input only when no channel is removed."""
 
     select = is_in_band(input_si.frequency, input_si.slot_width, band)
 
     if any(select):
+        if reuse_input and select.all():
+            return input_si
         spectrum = select_channels(input_si, select)
     else:
         spectrum = None
