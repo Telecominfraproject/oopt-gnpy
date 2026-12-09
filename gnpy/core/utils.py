@@ -15,7 +15,7 @@ This module contains utility functions that are used with gnpy.
 from copy import deepcopy
 from typing import List, Union, Dict
 from csv import writer
-from numpy import pi, cos, sqrt, log10, linspace, zeros, shape, where, logical_and, mean, array, isinf
+from numpy import pi, cos, sqrt, log10, linspace, zeros, shape, where, logical_and, mean, array, isinf, ndarray
 from scipy import constants
 
 from gnpy.core.exceptions import ConfigurationError
@@ -236,11 +236,13 @@ def per_label_average(values, labels):
     """
 
     label_set = sorted(set(labels))
-    summary = {}
-    for label in label_set:
-        vals = [val for val, lab in zip(values, labels) if lab == label]
-        summary[label] = round(mean(vals), 2)
-    return summary
+    if len(label_set) == 1 and isinstance(values, ndarray) and len(values) == len(labels):
+        return {label_set[0]: round(mean(values), 2)}
+
+    groups = {label: [] for label in label_set}
+    for value, label in zip(values, labels):
+        groups[label].append(value)
+    return {label: round(mean(group), 2) for label, group in groups.items()}
 
 
 def per_label_list(values: List[Union[float, int]], labels: List[str], calculation_type: str = 'average',

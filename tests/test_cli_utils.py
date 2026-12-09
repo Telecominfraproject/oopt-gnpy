@@ -19,10 +19,11 @@
 """
 
 from pathlib import Path
+from numpy import array
 from pandas import read_csv
 import pytest
 
-from gnpy.core.utils import automatic_nch, dbm2watt
+from gnpy.core.utils import automatic_nch, dbm2watt, per_label_average
 from gnpy.core.network import build_network
 from gnpy.topology.request import (requests_aggregation, compute_path_dsjctn, deduplicate_disjunctions,
                                    compute_path_with_disjunction, ResultElement, PathRequest)
@@ -231,3 +232,12 @@ def test_path_export_multiband(tmpdir):
     print(fnamexls, expected_fnamexls)
     expected = read_xls(expected_fnamexls, 'path detail')
     assert actual == expected
+
+
+@pytest.mark.parametrize(('values', 'labels', 'expected'), [
+    (array([1.234, 2.341]), ['A', 'A'], {'A': 1.79}),
+    ([2, 1, 4, 3], ['B', 'A', 'B', 'A'], {'A': 2.0, 'B': 3.0}),
+    ([], [], {}),
+])
+def test_per_label_average(values, labels, expected):
+    assert list(per_label_average(values, labels).items()) == list(expected.items())
