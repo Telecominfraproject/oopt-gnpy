@@ -18,7 +18,7 @@ from logging import getLogger
 from math import isclose, factorial
 from numpy import interp, pi, zeros, cos, array, append, ones, exp, arange, sqrt, trapezoid, arcsinh, clip, abs, sum, \
     concatenate, flip, outer, inner, transpose, max, format_float_scientific, diag, sort, unique, argsort, cumprod, \
-    polyfit, log, log10, reshape, swapaxes, full, nan, cumsum
+    log, log10, reshape, swapaxes, full, nan, cumsum
 from scipy.constants import k, h
 from scipy.interpolate import interp1d
 from scipy.special import erfc, erfcinv
@@ -469,8 +469,9 @@ class NliSolver:
         roll_off = spectral_info.roll_off
 
         # Physical fiber parameters
-        alpha = fiber.alpha(frequency)
+        alpha = full(frequency.size, fiber.alpha(frequency))
         beta2 = fiber.beta2(frequency)
+        beta3 = fiber.beta3(frequency)
         gamma = outer(fiber.gamma(frequency[cut_indices]), ones(nch))
 
         identity = diag(ones(nch))
@@ -490,9 +491,7 @@ class NliSolver:
             cut_roll_off = roll_off[cut_index]
             cut_number = cut_index + 1
             cut_beta2 = beta2[cut_index]
-            cut_base_frequency = frequency - cut_frequency
-            cut_beta_coefficients = polyfit(cut_base_frequency, beta2, 2)
-            cut_beta3 = cut_beta_coefficients[1] / (2 * pi)
+            cut_beta3 = beta3[cut_index]
 
             for pump_index in range(nch):
                 pump_frequency = frequency[pump_index]
@@ -563,7 +562,7 @@ class NliSolver:
         """Computes the generalized psi function similarly to the one used in the GN model."""
         z = srs.z
         rho_norm = srs.rho * exp(outer(alpha / 2, z))
-        rho_pump = interp1d(srs.frequency, rho_norm, axis=0)(pump_frequency)
+        rho_pump = interp1d(srs.frequency, rho_norm, axis=0)(pump_frequency) if srs.frequency.size > 1 else rho_norm[0]
 
         f1_array = arange(pump_frequency - (pump_baud_rate * (1 + pump_roll_off) / 2),
                           pump_frequency + (pump_baud_rate * (1 + pump_roll_off) / 2),
@@ -620,7 +619,7 @@ class NliSolver:
         df = spectral_info.df + diag(full(nch, nan))
 
         # Physical fiber parameters
-        alpha = fiber.alpha(frequency)
+        alpha = full(frequency.size, fiber.alpha(frequency))
         beta2 = fiber.beta2(frequency)
         gamma = outer(fiber.gamma(frequency[cut_indices]), ones(nch))
 

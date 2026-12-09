@@ -33,6 +33,7 @@ from numpy import abs, array, errstate, ones, interp, mean, pi, polyfit, polyval
     full, squeeze, zeros, outer, ndarray, where
 from scipy.constants import h, c
 from scipy.interpolate import interp1d
+
 from gnpy.core.utils import lin2db, db2lin, arrange_frequencies, snr_sum, per_label_average, pretty_summary_print, \
     watt2dbm, psd2powerdbm, calculate_absolute_min_or_zero, nice_column_str, array_contains_none, \
     array_contains_empty_dict, array_contains_infinite_value
@@ -1141,7 +1142,7 @@ class Fiber(_Node):
         """Returns the beta2 chromatic dispersion coefficient as the second order term of the beta function
         expanded as a Taylor series evaluated at the given frequency
 
-        :param frequency: the frequency at which alpha is computed [Hz]
+        :param frequency: the frequency at which beta2 is computed [Hz]
         :return: beta2: beta2 chromatic dispersion coefficient for f in frequency # 1/(m * Hz^2)
         """
         frequency = asarray(self.params.ref_frequency if frequency is None else frequency)
@@ -1162,14 +1163,19 @@ class Fiber(_Node):
         """Returns the beta3 chromatic dispersion coefficient as the third order term of the beta function
         expanded as a Taylor series evaluated at the given frequency
 
-        :param frequency: the frequency at which alpha is computed [Hz]
+        :param frequency: the frequency at which beta3 is computed [Hz]
         :return: beta3: beta3 chromatic dispersion coefficient for f in frequency # 1/(m * Hz^3)
         """
         frequency = asarray(self.params.ref_frequency if frequency is None else frequency)
         if self.params.dispersion.size > 1:
-            beta3 = polyfit(self.params.f_dispersion_ref - self.params.ref_frequency,
-                            self.beta2(self.params.f_dispersion_ref), 2)[1] / (2 * pi)
-            beta3 = full(frequency.size, beta3)
+            beta2 = self.beta2(self.params.f_dispersion_ref)
+            if frequency.size > 1:
+                beta3 = zeros(frequency.size)
+                for i, freq in enumerate(frequency):
+                    beta3[i] = polyfit(self.params.f_dispersion_ref - freq, beta2, 2)[1] / (2 * pi)
+            else:
+                beta3 = polyfit(self.params.f_dispersion_ref - frequency, beta2, 2)[1] / (2 * pi)
+                beta3 = full(frequency.size, beta3)
         else:
             if self.params.dispersion_slope is None:
                 beta3 = zeros(frequency.size)
