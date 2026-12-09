@@ -19,7 +19,7 @@ from networkx import DiGraph
 
 from gnpy.core.utils import automatic_nch, watt2dbm, dbm2watt, pretty_summary_print, per_label_average
 from gnpy.core.equipment import trx_mode_params
-from gnpy.core.network import add_missing_elements_in_network, design_network
+from gnpy.core.network import DesignPreparation, add_missing_elements_in_network, design_network
 from gnpy.core import exceptions
 from gnpy.core.info import SpectralInformation
 from gnpy.topology.spectrum_assignment import build_oms_list, pth_assign_spectrum, OMS, FIRST_FIT
@@ -229,6 +229,9 @@ def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest,
 
     propagations = []
     powers_dbm = []
+    if len(power_range) > 1:
+        design_path = network.subgraph(path)
+        preparation = DesignPreparation(design_path)
     for index, dp_db in enumerate(power_range):
         ref_req.power = dbm2watt(pref_ch_db + dp_db)
         req.power = dbm2watt(p_ch_db + dp_db)
@@ -236,7 +239,8 @@ def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest,
         # Power sweep is made to evaluate different span input powers, so redesign is mandatory for each power,
         #  but no need to redesign if there are no power sweep
         if len(power_range) > 1:
-            design_network(ref_req, network.subgraph(path), equipment, set_connector_losses=False, verbose=False)
+            design_network(ref_req, design_path, equipment, set_connector_losses=False, verbose=False,
+                           preparation=preparation)
 
         infos = propagate(path, req, equipment)
         propagations.append(deepcopy(path) if capture is None else capture(path, req, index, len(power_range)))

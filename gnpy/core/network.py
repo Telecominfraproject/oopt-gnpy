@@ -19,7 +19,7 @@ from logging import getLogger
 import warnings
 from typing import Tuple, List, Optional, Union, Dict, Iterator
 from networkx import DiGraph
-from numpy import allclose
+from numpy import allclose, argsort, array, concatenate, repeat
 
 from gnpy.core import elements
 from gnpy.core.equipment import find_type_variety, find_type_varieties
@@ -367,7 +367,47 @@ def span_loss(network: DiGraph, node: Union[elements.Fiber, elements.Fused], equ
     return loss - gain
 
 
-def estimate_srs_power_deviation(network: DiGraph, last_node, equipment: Dict, design_bands: Dict, input_powers: Dict) \
+def _design_spectra(equipment, design_bands, input_powers):
+    settings = equipment['SI']['default']
+    return [create_input_spectral_information(
+        f_min=band['f_min'], f_max=band['f_max'], roll_off=settings.roll_off,
+        baud_rate=settings.baud_rate, spacing=settings.spacing, tx_osnr=settings.tx_osnr,
+        tx_power=input_powers[name],
+    ) for name, band in design_bands.items()]
+
+
+class DesignPreparation:
+    """Reuse span topology and design grids for a sweep on a fixed path."""
+
+    def __init__(self, network):
+        self._network = network
+        self._spans = {}
+        self._spectra = {}
+
+    def span(self, last_node):
+        if last_node not in self._spans:
+            self._spans[last_node] = (*prev_node_generator(self._network, last_node), last_node)
+        return self._spans[last_node]
+
+    def spectrum(self, equipment, design_bands, input_powers):
+        settings = equipment['SI']['default']
+        key = (settings.roll_off, settings.baud_rate, settings.spacing, settings.tx_osnr,
+               tuple((name, band['f_min'], band['f_max']) for name, band in design_bands.items()))
+        if key not in self._spectra:
+            spectra = _design_spectra(equipment, design_bands, dict.fromkeys(design_bands, 1.0))
+            order = argsort(concatenate([s.frequency for s in spectra]))
+            band_index = repeat(range(len(spectra)), [s.number_of_channels for s in spectra])[order]
+            self._spectra[key] = (reduce(lambda first, second: first + second, spectra), band_index)
+        spectrum, band_index = self._spectra[key]
+        # Tilt estimation only mutates channel powers. Reset them for every span.
+        power = array([input_powers[name] for name in design_bands])[band_index]
+        spectrum.pch = power
+        spectrum.tx_power = power.copy()
+        return spectrum
+
+
+def estimate_srs_power_deviation(network: DiGraph, last_node, equipment: Dict, design_bands: Dict, input_powers: Dict,
+                                 *, preparation=None) \
         -> List[Dict]:
     """Estimate tilt of power accross the design bands.
 
@@ -398,30 +438,13 @@ def estimate_srs_power_deviation(network: DiGraph, last_node, equipment: Dict, d
       for each fiber span to estimate the power deviation.
     - The results include center frequency powers normalized to the input powers and the in-band power deviation in dB.
     """
-    # Get reference channel parameters
-    roll_off = equipment['SI']['default'].roll_off
-    baud_rate = equipment['SI']['default'].baud_rate
-    spacing = equipment['SI']['default'].spacing
-    tx_osnr = equipment['SI']['default'].tx_osnr
-
-    # Create input spectral information for the first design band
-    band_name0 = list(design_bands.keys())[0]
-    band0 = design_bands[band_name0]
-    spectral_information = \
-        create_input_spectral_information(f_min=band0['f_min'], f_max=band0['f_max'], roll_off=roll_off,
-                                          baud_rate=baud_rate, spacing=spacing,
-                                          tx_osnr=tx_osnr, tx_power=input_powers[band_name0])
-
-    # Create input spectral information for the remaining design bands
-    for band_name, band in list(design_bands.items())[1:]:
-        spectral_information = spectral_information + \
-            create_input_spectral_information(f_min=band['f_min'], f_max=band['f_max'], roll_off=roll_off,
-                                              baud_rate=baud_rate, spacing=spacing,
-                                              tx_osnr=tx_osnr, tx_power=input_powers[band_name])
-
-    # collect preceding nodes Fiber and Fused
-    prev_nodes = list(prev_node_generator(network, last_node))
-    prev_nodes.append(last_node)
+    if preparation is None:
+        spectral_information = reduce(lambda first, second: first + second,
+                                      _design_spectra(equipment, design_bands, input_powers))
+        prev_nodes = (*prev_node_generator(network, last_node), last_node)
+    else:
+        spectral_information = preparation.spectrum(equipment, design_bands, input_powers)
+        prev_nodes = preparation.span(last_node)
 
     for elem in prev_nodes:
         # compute SRS tilt
@@ -501,7 +524,7 @@ def compute_tilt_using_previous_and_next_spans(
         prev_node: ELEMENT_TYPES, next_node: ELEMENT_TYPES,
         design_bands: Dict[str, float], input_powers: Dict[str, float], equipment: dict,
         network: DiGraph, prev_weight: float = 1.0,
-        next_weight: float = 0) -> Tuple[Dict[str, float], Dict[str, float]]:
+        next_weight: float = 0, *, preparation=None) -> Tuple[Dict[str, float], Dict[str, float]]:
     """Computes the power deviation per band and the tilt target based on previous and next spans.
 
     This function estimates the power deviation between center frequencies due to the previous span and
@@ -543,14 +566,14 @@ def compute_tilt_using_previous_and_next_spans(
     if isinstance(prev_node, (elements.Fiber)):
         # get the estimated tilt on previous span
         srs_power_deviation = estimate_srs_power_deviation(network, prev_node, equipment, design_bands=design_bands,
-                                                           input_powers=input_powers)
+                                                           input_powers=input_powers, preparation=preparation)
         tilt_estimation, prev_tilt_target = compute_band_power_deviation_and_tilt(srs_power_deviation,
                                                                                   design_bands=design_bands, ratio=0.86)
     if isinstance(next_node, (elements.Fiber)):
         # get estimated tilt on next span
         # use the same input powers (approximation!) since current amp dp and voa have not yet been computed
         srs_power_deviation = estimate_srs_power_deviation(network, find_last_node(network, next_node), equipment,
-                                                           design_bands=design_bands, input_powers=input_powers)
+                                                           design_bands=design_bands, input_powers=input_powers, preparation=preparation)
         _, next_tilt_target = compute_band_power_deviation_and_tilt(srs_power_deviation, design_bands=design_bands,
                                                                     ratio=0.86)
     tilt_target = {band_name: prev_weight * prev_t + next_weight * next_tilt_target[band_name]
@@ -1153,7 +1176,7 @@ def get_node_restrictions(node: Union[elements.Edfa, elements.Multiband_amplifie
 
 
 def set_egress_amplifier(network: DiGraph, this_node: Union[elements.Roadm, elements.Transceiver], equipment: dict,
-                         pref_ch_db: float, verbose: bool, reference_channel):
+                         pref_ch_db: float, verbose: bool, reference_channel, *, preparation=None):
     """Configures the egress amplifiers for a given node in the network.
 
     Go through each link starting from this_node until next Roadm or Transceiver and
@@ -1228,7 +1251,7 @@ def set_egress_amplifier(network: DiGraph, this_node: Union[elements.Roadm, elem
                             for band_name in _design_bands}
             deviation_db, tilt_target = \
                 compute_tilt_using_previous_and_next_spans(prev_node, next_node, _design_bands, input_powers,
-                                                           equipment, network)
+                                                           equipment, network, preparation=preparation)
             if isinstance(node, elements.Edfa):
                 band_name, _ = next((n, b) for n, b in _design_bands.items())
                 restrictions = get_node_restrictions(node, prev_node, next_node, equipment, _design_bands)
@@ -2084,7 +2107,7 @@ def add_missing_fiber_attributes(network: DiGraph, equipment: dict):
 
 
 def build_network(network: DiGraph, equipment: dict, reference_channel,
-                  set_connector_losses: bool = True, verbose: bool = True):
+                  set_connector_losses: bool = True, verbose: bool = True, *, preparation=None):
     """Sets the ROADM equalization targets and amplifier gain and power.
 
     This function configures the network by setting the equalization targets for ROADMs,
@@ -2126,7 +2149,7 @@ def build_network(network: DiGraph, equipment: dict, reference_channel,
     # then set amplifiers gain, delta_p and out_voa on each OMS
     pref_ch_db = watt2dbm(reference_channel.power)
     for roadm in roadms + transceivers:
-        set_egress_amplifier(network, roadm, equipment, pref_ch_db, verbose, reference_channel)
+        set_egress_amplifier(network, roadm, equipment, pref_ch_db, verbose, reference_channel, preparation=preparation)
     for roadm in roadms:
         set_roadm_input_powers(network, roadm, equipment, pref_ch_db)
         set_roadm_internal_paths(roadm, network)
@@ -2135,7 +2158,7 @@ def build_network(network: DiGraph, equipment: dict, reference_channel,
 
 
 def design_network(reference_channel, network: DiGraph, equipment: Dict, set_connector_losses: bool = True,
-                   verbose: bool = True):
+                   verbose: bool = True, *, preparation=None):
     """Designs the network according to the specified reference channel.
 
     This function configures the network based on the properties of the reference channel, including
@@ -2164,4 +2187,4 @@ def design_network(reference_channel, network: DiGraph, equipment: Dict, set_con
                     + f'                            spacing = {reference_channel.spacing * 1e-9:.3f}GHz\n'
                     + f'                            nb_channels = {reference_channel.nb_channel}')
     build_network(network, equipment, reference_channel, set_connector_losses=set_connector_losses,
-                  verbose=verbose)
+                  verbose=verbose, preparation=preparation)

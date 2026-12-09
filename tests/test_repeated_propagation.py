@@ -5,6 +5,7 @@
 # see AUTHORS.rst for a list of contributors
 
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -229,3 +230,87 @@ def test_power_mode_redesign_uses_current_target():
     for propagation in record:
         for target, applied, pin, maximum in propagation:
             assert applied == pytest.approx(min(target, maximum - pin))
+
+
+def test_sweep_reuses_preparation_but_recomputes_design(monkeypatch):
+    from gnpy.core import network as network_module
+    from gnpy.tools import worker_utils
+
+    prepare = Mock(wraps=network_module._design_spectra)
+    raman_calls = []
+    raman = network_module.RamanSolver.calculate_stimulated_raman_scattering
+
+    def track_raman(spectrum, fiber):
+        raman_calls.append(fiber.uid)
+        return raman(spectrum, fiber)
+
+    def simulate():
+        equipment, network = two_span_network()
+        equipment['SI']['default'].power_range_db = [-2, 2, 2]
+        _, req, reference = designed_network(equipment, network, 'trx A', 'trx B')
+        prepare.reset_mock()
+        raman_calls.clear()
+        _, paths, powers, _ = transmission_simulation(equipment, network, req, reference)
+        return paths, powers
+
+    monkeypatch.setattr(network_module, '_design_spectra', prepare)
+    monkeypatch.setattr(network_module.RamanSolver, 'calculate_stimulated_raman_scattering',
+                        staticmethod(track_raman))
+    prepared, powers = simulate()
+    assert prepare.call_count == 1
+    prepared_raman_calls = raman_calls.copy()
+
+    with monkeypatch.context() as context:
+        context.setattr(worker_utils, 'DesignPreparation', lambda network: None)
+        baseline, baseline_powers = simulate()
+    assert prepare.call_count > 1
+    assert raman_calls == prepared_raman_calls
+    assert powers == baseline_powers
+    for actual, expected in zip(prepared, baseline):
+        assert actual[-1].snr_01nm == pytest.approx(expected[-1].snr_01nm)
+        for amp, control in zip(actual, expected):
+            if isinstance(amp, Edfa):
+                assert amp.to_json == control.to_json
+                assert amp.applied_gain == pytest.approx(control.applied_gain)
+
+
+@pytest.mark.usefixtures('set_sim_params')
+def test_preparation_preserves_raman_for_multiple_bands(monkeypatch):
+    from gnpy.core import network as network_module
+    from gnpy.core.elements import Fiber
+    from gnpy.core.parameters import SimParams
+
+    SimParams.set_params({'raman_params': {'flag': True, 'solver_spatial_resolution': 10e3,
+                                          'result_spatial_resolution': 10e3}})
+    equipment, network = two_span_network()
+    last = next(node for node in network if isinstance(node, Fiber))
+    preparation = network_module.DesignPreparation(network)
+    bands = {'C': {'f_min': 193e12, 'f_max': 193.1e12}, 'L': {'f_min': 189e12, 'f_max': 189.1e12}}
+    powers_a = {'C': 1e-3, 'L': 0.8e-3}
+    powers_b = {'C': 1.8e-3, 'L': 1.2e-3}
+    changed_bands = {**bands, 'L': {'f_min': 189e12, 'f_max': 189.2e12}}
+    cases = [(bands, powers_a), (bands, powers_b), (changed_bands, powers_b), (bands, powers_a)]
+    expected = [network_module.estimate_srs_power_deviation(network, last, equipment, grid, powers)
+                for grid, powers in cases]
+    prepare = Mock(wraps=network_module._design_spectra)
+    monkeypatch.setattr(network_module, '_design_spectra', prepare)
+    for (grid, powers), result in zip(cases, expected):
+        actual = network_module.estimate_srs_power_deviation(network, last, equipment, grid, powers,
+                                                            preparation=preparation)
+        for actual_band, expected_band in zip(actual, result):
+            assert actual_band == pytest.approx(expected_band)
+    assert prepare.call_count == 2
+
+
+def _run_sweep(start):
+    equipment, network = two_span_network()
+    equipment['SI']['default'].power_range_db = [start, start + 2, 1]
+    _, req, reference = designed_network(equipment, network, 'trx A', 'trx B')
+    _, paths, _, _ = transmission_simulation(equipment, network, req, reference)
+    return [path[-1].snr_01nm.tolist() for path in paths]
+
+
+def test_sweep_results_independent_of_previous_simulations():
+    first = _run_sweep(-2)
+    assert _run_sweep(0) != first
+    assert _run_sweep(-2) == first
