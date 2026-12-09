@@ -1402,8 +1402,9 @@ class Edfa(_Node):
     :vartype passive: bool
     :ivar att_in: Input attenuation in dB.
     :vartype att_in: float
-    :ivar effective_gain: Effective gain of the amplifier.
+    :ivar effective_gain: Configured gain target.
     :vartype effective_gain: float
+    :ivar applied_gain: Gain applied during the propagation.
     :ivar delta_p: Delta power defined by the operational parameters.
     :vartype delta_p: float
     :ivar _delta_p: Computed delta power during design.
@@ -1454,6 +1455,7 @@ class Edfa(_Node):
         self.passive = False
         self.att_in = None
         self.effective_gain = self.operational.gain_target
+        self.applied_gain = None
         # self.operational.delta_p is defined by user for reference channel
         # self.delta_p is set with self.operational.delta_p, but it may be changed during design:
         # - if operational.delta_p is None, self.delta_p is computed at design phase
@@ -1519,7 +1521,7 @@ class Edfa(_Node):
             f'  output VOA (dB):        {self.out_voa:.2f}'
         return '\n'.join([f'{type(self).__name__} {self.uid}',
                           f'  type_variety:           {self.params.type_variety}',
-                          f'  effective gain(dB):     {self.effective_gain:.2f}',
+                          f'  effective gain(dB):     {self.applied_gain:.2f}',
                           '  (before att_in and before output VOA)',
                           # tilt_target is per lambda on the amp band
                           f'  tilt-target(dB)         {self.tilt_target if self.tilt_target not in [None, -0.0] else 0:.2f}',
@@ -1563,15 +1565,13 @@ class Edfa(_Node):
                                 + '(different slot widths). Please correct spectrum.')
         self.slot_width = spectral_info.slot_width[0]
 
-        # check power saturation and correct effective gain & power accordingly:
         # Compute the saturation accounting for actual power at the input of the amp
-        self.effective_gain = min(
+        self.applied_gain = min(
             self.effective_gain,
             self.params.p_max - self.pin_db
         )
 
-        # check power saturation and correct target_gain accordingly:
-        self.nf = self._calc_nf()
+        self.nf = self._calc_nf(self.applied_gain)
         self.gprofile = self._gain_profile(pch_in)
 
         pch_out = (pch_in + self.noise_profile(spectral_info)) * db2lin(self.gprofile)
@@ -1612,14 +1612,14 @@ class Edfa(_Node):
             raise EquipmentConfigError('Unknow type_def', type_def, 'in amplifier', self.uid)
         return nf_avg + pad, pad
 
-    def _calc_nf(self, avg=False):
+    def _calc_nf(self, gain, avg=False):
         """nf calculation based on 2 models: self.params.nf_model.enabled from json import:
         True => 2 stages amp modelling based on precalculated nf1, nf2 and delta_p in build_OA_json
         False => polynomial fit based on self.params.nf_fit_coeff"""
         # gain_min > gain_target TBD:
         if self.params.type_def == 'dual_stage':
             g1 = self.params.preamp_gain_flatmax
-            g2 = self.effective_gain - g1
+            g2 = gain - g1
             nf1_avg, pad = self._nf(self.params.preamp_type_def,
                                     self.params.preamp_nf_model,
                                     self.params.preamp_nf_fit_coeff,
@@ -1642,7 +1642,7 @@ class Edfa(_Node):
                                    self.params.nf_fit_coeff,
                                    self.params.gain_min,
                                    self.params.gain_flatmax,
-                                   self.effective_gain)
+                                   gain)
 
         self.att_in = pad  # not used to attenuate carriers, only used in _repr_ and _str_
         if avg:
@@ -1718,9 +1718,10 @@ class Edfa(_Node):
             Ported from Matlab version written by David Boerges at Ciena.
         """
 
+        gain = self.applied_gain
         # TODO|jla: check what param should be used (currently length(dgt))
         if len(self.interpol_dgt) == 1:
-            return array([self.effective_gain])
+            return array([gain])
 
         # TODO|jla: find a way to use these or lose them. Primarily we should have
         # a way to determine if exceeding the gain or output power of the amp
@@ -1747,13 +1748,13 @@ class Edfa(_Node):
         # first estimate of Er gain & VOA loss
         g1st = array(self.interpol_gain_ripple) + self.params.gain_flatmax \
             + array(self.interpol_dgt) * dgts1
-        voa = lin2db(mean(db2lin(g1st))) - self.effective_gain
+        voa = lin2db(mean(db2lin(g1st))) - gain
 
         # second estimate of amp ch gain using the channel input profile
         g2nd = g1st - voa
 
         pout_db = watt2dbm(sum(pin * db2lin(g2nd)))
-        dgts2 = self.effective_gain - (pout_db - tot_in_power_db)
+        dgts2 = gain - (pout_db - tot_in_power_db)
 
         # center estimate of amp ch gain
         xcent = dgts2
@@ -1783,12 +1784,12 @@ class Edfa(_Node):
         slope1 = (gavg_low - gavg_cent) / (xlow - xcent)
         slope2 = (gavg_cent - gavg_high) / (xcent - xhigh)
 
-        if abs(self.effective_gain - gavg_cent) <= err_tolerance:
+        if abs(gain - gavg_cent) <= err_tolerance:
             dgts3 = xcent
-        elif self.effective_gain < gavg_cent:
-            dgts3 = xcent - (gavg_cent - self.effective_gain) / slope1
+        elif gain < gavg_cent:
+            dgts3 = xcent - (gavg_cent - gain) / slope1
         else:
-            dgts3 = xcent + (-gavg_cent + self.effective_gain) / slope2
+            dgts3 = xcent + (-gavg_cent + gain) / slope2
 
         return g1st - voa + array(self.interpol_dgt) * dgts3
 

@@ -256,7 +256,7 @@ def test_amp_behaviour(tilt_target, delta_p):
     gain = lin2db(total_sig_powerout / total_sig_powerin)
     expected_total_power_out = total_sig_powerin * 100 * db2lin(delta_p) if delta_p else total_sig_powerin * 100
     assert pytest.approx(total_sig_powerout, abs=1e-6) == min(expected_total_power_out, dbm2watt(21))
-    assert pytest.approx(edfa.effective_gain, 1e-5) == gain
+    assert pytest.approx(edfa.applied_gain, 1e-5) == gain
     assert si.ptot_dbm <= 21.01
     # If there is no tilt on the amp: the gain is identical for all carriers
     if tilt_target == 0:
@@ -345,7 +345,7 @@ def test_amp_saturation(delta_pdb_per_channel, base_power, delta_p):
     total_sig_powerout = sum(si.signal)
     gain = lin2db(total_sig_powerout / total_sig_powerin)
     assert si.ptot_dbm <= 21.02
-    assert pytest.approx(edfa.effective_gain, 1e-13) == gain
+    assert pytest.approx(edfa.applied_gain, 1e-13) == gain
     assert_allclose(sig_in + gain, sig_out, rtol=1e-13)
 
 
@@ -685,3 +685,29 @@ def test_frequency_range(file):
     assert_allclose(amp.params.f_max, 195.9e12, rtol=1e-13)
     assert si.frequency[0] >= 192.0e12 + 75e9 / 2
     assert si.frequency[-1] <= 195.9e12 - 75e9 / 2
+
+
+def test_saturated_gain_is_reset_between_propagations():
+    equipment = load_equipment(eqpt_library, extra_configs)
+    network = load_network(test_network, equipment)
+    build_network(network, equipment, pathrequest(0, 20))
+    edfa = next(node for node in network.nodes if isinstance(node, Edfa))
+
+    def propagate_at(power_dbm):
+        si = create_input_spectral_information(f_min=191.35e12, f_max=196.1e12, roll_off=0.15,
+                                               baud_rate=32e9, spacing=50e9, tx_osnr=40.0,
+                                               tx_power=dbm2watt(power_dbm))
+        si = edfa(si)
+        return edfa.applied_gain, si.ptot_dbm, edfa.nf
+
+    low_gain, low_power, low_nf = propagate_at(-20)
+    saturated_gain, saturated_power, _ = propagate_at(5)
+    recovered_gain, recovered_power, recovered_nf = propagate_at(-20)
+
+    assert edfa.effective_gain == pytest.approx(16)
+    assert edfa.to_json['operational']['gain_target'] == pytest.approx(16)
+    assert saturated_gain == pytest.approx(-3.82, abs=0.01)
+    assert saturated_power == pytest.approx(edfa.params.p_max - edfa.out_voa, abs=0.02)
+    assert low_gain == recovered_gain == pytest.approx(16)
+    assert recovered_power == pytest.approx(low_power)
+    assert_allclose(recovered_nf, low_nf)

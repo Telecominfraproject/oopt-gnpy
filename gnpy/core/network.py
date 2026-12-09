@@ -66,7 +66,7 @@ def edfa_nf(gain_target: float, amp_params) -> float:
     amp.pin_db = 0
     amp.nch = 88
     amp.slot_width = 50e9
-    return amp._calc_nf(True)
+    return amp._calc_nf(gain_target, avg=True)
 
 
 def select_edfa(raman_allowed: bool, gain_target: float, power_target: float, edfa_eqpt: dict, uid: str,

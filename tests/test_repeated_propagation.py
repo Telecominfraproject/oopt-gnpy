@@ -1,0 +1,110 @@
+# -*- coding: utf-8 -*-
+
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 Telecom Infra Project and GNPy contributors
+# see AUTHORS.rst for a list of contributors
+
+from pathlib import Path
+
+import pytest
+
+from gnpy.core.elements import Edfa
+from gnpy.core.info import create_input_spectral_information
+from gnpy.core.network import design_network
+from gnpy.core.utils import dbm2watt
+from gnpy.tools.default_edfa_config import DEFAULT_EXTRA_CONFIG
+from gnpy.tools.json_io import _equipment_from_json, load_json, network_from_json
+from gnpy.tools.worker_utils import designed_network, planning
+
+
+def two_span_network():
+    """Build the topology and equipment from the issue #575 reproducer."""
+    eqpt_path = Path(__file__).resolve().parents[1] / 'gnpy' / 'example-data'
+    data = load_json(eqpt_path / 'eqpt_config.json')
+    data['Transceiver'].append({
+        'type_variety': 'TestTrx',
+        'frequency': {'min': 191.35e12, 'max': 196.1e12},
+        'mode': [
+            {'format': 'A', 'baud_rate': 66e9, 'OSNR': 40, 'bit_rate': 400e9, 'roll_off': 0.15,
+             'tx_osnr': 40, 'min_spacing': 75e9, 'equalization_offset_db': 7, 'cost': 1},
+            {'format': 'B', 'baud_rate': 32e9, 'OSNR': 12, 'bit_rate': 100e9, 'roll_off': 0.15,
+             'tx_osnr': 40, 'min_spacing': 37.5e9, 'equalization_offset_db': 0, 'cost': 1},
+        ],
+    })
+    equipment = _equipment_from_json(data, DEFAULT_EXTRA_CONFIG)
+
+    def node(uid, kind, **settings):
+        return {'uid': uid, 'type': kind, **settings}
+
+    nodes = []
+    for end in ('A', 'B'):
+        nodes.extend([node(f'trx {end}', 'Transceiver'), node(f'roadm {end}', 'Roadm')])
+    connections = []
+    for source, target in [('A', 'B'), ('B', 'A')]:
+        fibers = [f'fiber {source}{target} {i}' for i in (1, 2)]
+        for fiber in fibers:
+            nodes.append(node(fiber, 'Fiber', type_variety='SSMF', params={
+                'length': 80, 'length_units': 'km', 'loss_coef': 0.2, 'con_in': 0.5, 'con_out': 0.5,
+            }))
+        chain = [f'trx {source}', f'roadm {source}', *fibers, f'roadm {target}', f'trx {target}']
+        connections.extend({'from_node': a, 'to_node': b} for a, b in zip(chain, chain[1:]))
+    return equipment, network_from_json({'elements': nodes, 'connections': connections}, equipment)
+
+
+def service(name, mode, *, bidir=False, power=None):
+    return {'request-id': name, 'source': 'trx A', 'destination': 'trx B', 'src-tp-id': 'trx A',
+            'dst-tp-id': 'trx B', 'bidirectional': bidir, 'path-constraints': {'te-bandwidth': {
+                'technology': 'flexi-grid', 'trx_type': 'TestTrx', 'trx_mode': mode,
+                'effective-freq-slot': [{'N': None, 'M': None}], 'spacing': 75e9,
+                'max-nb-of-channel': None, 'output-power': power, 'path_bandwidth': 100e9,
+            }}}
+
+
+def test_mode_after_saturation_matches_forced_mode(monkeypatch):
+    equipment, network = two_span_network()
+    designed_network(equipment, network)
+    saturated = []
+    interpolate = Edfa.interpol_params
+
+    def track_saturation(amp, spectrum):
+        interpolate(amp, spectrum)
+        if amp.applied_gain < amp.effective_gain:
+            saturated.append(amp.uid)
+
+    monkeypatch.setattr(Edfa, 'interpol_params', track_saturation)
+    _, automatic, _, requests, _, _ = planning(network, equipment, {'path-request': [service('auto', None)]})
+    assert requests[0].tsp_mode == 'B'
+    assert saturated
+    _, forced, _, _, _, _ = planning(network, equipment, {'path-request': [service('fixed', 'B')]})
+    for left, right in zip(automatic[0], forced[0]):
+        if isinstance(left, Edfa):
+            assert left.applied_gain == pytest.approx(right.applied_gain)
+            assert left.pout_db == pytest.approx(right.pout_db)
+    assert automatic[0][-1].snr_01nm == pytest.approx(forced[0][-1].snr_01nm)
+    assert automatic[0][-1].osnr_ase_01nm == pytest.approx(forced[0][-1].osnr_ase_01nm)
+
+
+def test_gain_mode_redesign_uses_target_after_saturation():
+    def setup():
+        equipment, network = two_span_network()
+        equipment['Span']['default'].power_mode = False
+        _, _, reference = designed_network(equipment, network)
+        return equipment, network, reference
+
+    equipment, network, reference = setup()
+    control_equipment, control_network, control_reference = setup()
+    amp = next(node for node in network if isinstance(node, Edfa))
+    spectrum = create_input_spectral_information(
+        f_min=191.35e12, f_max=196.1e12, roll_off=0.15, baud_rate=32e9,
+        spacing=50e9, tx_osnr=40, tx_power=dbm2watt(5))
+    amp(spectrum)
+    assert amp.applied_gain < amp.effective_gain
+
+    design_network(reference, network, equipment, verbose=False)
+    design_network(control_reference, control_network, control_equipment, verbose=False)
+
+    def settings(network):
+        return {amp.uid: (amp.effective_gain, amp.params.type_variety, amp.out_voa)
+                for amp in network if isinstance(amp, Edfa)}
+
+    assert settings(network) == settings(control_network)

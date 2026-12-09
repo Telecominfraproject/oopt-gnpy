@@ -466,8 +466,9 @@ def amp_string(element: elements.Edfa, tab: str = '\n\t-') -> str:
         nf_values = []
     nf_mean = round(mean(nf_values), 2) if nf_values else None
     nf = nf_mean if nf_mean is not None else None
+    gain = element.applied_gain if element.applied_gain is not None else element.effective_gain
     return line_str('Type', '', element.params.type_variety, None, tab) +\
-        line_str('Effective_gain (before att_in and before output VOA)', 'dB', element.effective_gain, 3, tab) +\
+        line_str('Effective_gain (before att_in and before output VOA)', 'dB', gain, 3, tab) +\
         line_str('P in', 'dBm', element.pin_db, 3, tab) +\
         line_str('P out', 'dBm', element.pout_db, 3, tab) +\
         line_str('P out/ch', 'dBm', total_pch, None, tab) +\

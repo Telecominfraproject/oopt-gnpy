@@ -1596,8 +1596,9 @@ def amp_dict(element: elements.Edfa) -> Dict:
 
     amplifier_info['type'] = type(element).__name__
     amplifier_info['type-variety'] = element.params.type_variety
+    gain = element.applied_gain if element.applied_gain is not None else element.effective_gain
     amplifier_info['effective-gain-db-before-att-in-and-before-output-voa'] = (
-        round(element.effective_gain, 3) if element.effective_gain is not None else None)
+        round(gain, 3) if gain is not None else None)
     amplifier_info['p-in-dbm'] = round(element.pin_db, 3) if element.pin_db is not None else None
     amplifier_info['p-out-dbm'] = round(element.pout_db, 3) if element.pout_db is not None else None
 
