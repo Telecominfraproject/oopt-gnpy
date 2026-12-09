@@ -14,6 +14,7 @@ Utils for creation of export result
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 import logging
 import re
 from csv import writer
@@ -25,7 +26,8 @@ from numpy import mean
 from gnpy.core import elements
 from gnpy.core.utils import pretty_summary_print, per_label_average, watt2dbm
 from gnpy.topology.spectrum_assignment import mvalue_to_slots, nvalue_to_frequency, BitmapValue, OMS
-from gnpy.topology.request import PathRequest, ResultElementTrans, ResultElement, jsontocsv
+from gnpy.topology.request import (PathRequest, ResultElementTrans, ResultElement, PropagationResult,
+                                   propagation_receiver, jsontocsv)
 from gnpy.tools.json_io import save_gnpy_json
 
 _logger = logging.getLogger(__name__)
@@ -388,37 +390,68 @@ def prepare_detailed_path(propagatedpths: List[List[Union[elements.Transceiver, 
     """
     path_array = []
     for i, p in enumerate(propagatedpths):
-        if -1 in range(-len(p), len(p)):
+        if p:
 
             path_array.append([f'request {rqs[i].request_id}'])
             path_array.append([f'{rqs[i].source} to {rqs[i].destination}'])
-            path_array.append([f'snr@0.1nm : {round(mean(p[-1].snr_01nm), 2)} dB',   # noqa E203
+            path_array.append([f'snr@0.1nm : {round(mean(propagation_receiver(p).snr_01nm), 2)} dB',   # noqa E203
                                f'Receiver minOSNR : {rqs[i].required_osnr_db_01nm} dB'])   # noqa E203
-            chemin = []
-            for var_element in p:
-                class_name = type(var_element).__name__
-                obj_name = var_element.name
-                if class_name in 'Transceiver':
-                    chemin.append(f'{class_name} {str(obj_name)}' + transceiver_string(var_element))
-                elif class_name == 'Roadm':
-                    chemin.append(f'{class_name} {str(obj_name)}' + roadm_string(var_element))
-                elif class_name in ['Fiber', 'RamanFiber']:
-                    chemin.append(f'{class_name} {str(obj_name)}' + fiber_string(var_element))
-                elif class_name == 'Edfa':
-                    chemin.append(f'{class_name} {str(obj_name)}' + amp_string(var_element))
-                elif class_name == 'Multiband_amplifier':
-                    multiband_amp = '\n'
-                    for amp in var_element.amplifiers.values():
-                        band = f'\tband {amp.params.f_min * 1e-12:3.3f}-{amp.params.f_max * 1e-12:3.3f} THz'  # noqa E231 # pylint: disable=C0301
-                        multiband_amp = multiband_amp + band + amp_string(amp, tab='\n\t\to')
-                    chemin.append(f'{class_name} {str(obj_name)}' + multiband_amp)
-                elif class_name == 'Fused':
-                    chemin.append(f'{class_name} {str(obj_name)}' + fused_string(var_element))
-                else:
-                    raise ValueError('Unrecognized class type ', class_name)
-            path_array.append(chemin)
+            details = p.details if isinstance(p, PropagationResult) else map(_detailed_element, p)
+            path_array.append(list(details))
     return path_array
     # PINT
+
+
+def _detailed_element(var_element):
+    """Format one hop while its propagation values are available."""
+    class_name = type(var_element).__name__
+    obj_name = var_element.name
+    if class_name == 'Transceiver':
+        return (f'{class_name} {str(obj_name)}' + transceiver_string(var_element))
+    elif class_name == 'Roadm':
+        return (f'{class_name} {str(obj_name)}' + roadm_string(var_element))
+    elif class_name in ['Fiber', 'RamanFiber']:
+        return (f'{class_name} {str(obj_name)}' + fiber_string(var_element))
+    elif class_name == 'Edfa':
+        return (f'{class_name} {str(obj_name)}' + amp_string(var_element))
+    elif class_name == 'Multiband_amplifier':
+        multiband_amp = '\n'
+        for amp in var_element.amplifiers.values():
+            band = f'\tband {amp.params.f_min * 1e-12:3.3f}-{amp.params.f_max * 1e-12:3.3f} THz'  # noqa E231 # pylint: disable=C0301
+            multiband_amp = multiband_amp + band + amp_string(amp, tab='\n\t\to')
+        return (f'{class_name} {str(obj_name)}' + multiband_amp)
+    elif class_name == 'Fused':
+        return (f'{class_name} {str(obj_name)}' + fused_string(var_element))
+    else:
+        raise ValueError('Unrecognized class type ', class_name)
+
+
+def capture_propagation(path, req, *, detailed=False, transmission=False, console_elements=()):
+    """Capture report data without retaining references to mutable topology nodes."""
+    receiver = path[-1]
+    receiver_values = SimpleNamespace(
+        snr=receiver.snr.copy(), snr_01nm=receiver.snr_01nm.copy(),
+        osnr_ase=receiver.osnr_ase.copy(), osnr_ase_01nm=receiver.osnr_ase_01nm.copy(),
+        penalties={name: values.copy() for name, values in receiver.penalties.items()},
+    )
+    hops = tuple((element.uid, isinstance(element, elements.Transceiver)) for element in path)
+    details = tuple(map(_detailed_element, path)) if detailed else ()
+    console_text = tuple(map(str, console_elements))
+    transmission_hops = ()
+    transmission_metrics = ()
+    if transmission:
+        transmission_hops = tuple(ResultElementTrans(req, element, index).detailed_path_json[0]
+                                  for index, element in enumerate(path))
+        transmission_metrics = tuple(ResultElementTrans(req, receiver, len(path) - 1).path_properties)
+    return PropagationResult(hops, receiver_values, details, console_text, transmission_hops, transmission_metrics)
+
+
+def capture_transmission(path, req, index, count, *, export=False):
+    """Capture the console and export data needed for this sweep point."""
+    console_elements = path if count == 1 else path[-1:]
+    if not export:
+        return PropagationResult((), None, console=tuple(map(str, console_elements)))
+    return capture_propagation(path, req, detailed=True, transmission=index == 0, console_elements=console_elements)
 
 
 def line_str(message: str, unit: str, variable: Union[str, float, int], rounding: Union[int, None],
@@ -621,19 +654,18 @@ def generate_final_json(rqs: List[PathRequest],
     """
     path_id = rqs[0].request_id
 
-    last_element = propagatedpths[0][-1]
-    result_element = ResultElementTrans(rqs[0], last_element, len(propagatedpths[0]) - 1)
-
+    first_path = propagatedpths[0]
+    if isinstance(first_path, PropagationResult):
+        metrics = list(first_path.transmission_metrics)
+        hops = first_path.transmission_hops
+    else:
+        metrics = ResultElementTrans(rqs[0], first_path[-1], len(first_path) - 1).path_properties
+        hops = (ResultElementTrans(rqs[0], element, index).detailed_path_json[0]
+                for index, element in enumerate(first_path))
     path_properties = {
-        "path-metric": result_element.path_properties
+        "path-metric": metrics,
+        "path-route-objects": [{"path-route-object": hop} for hop in hops],
     }
-
-    path_route_objects = []
-    for index, element in enumerate(propagatedpths[0]):
-        result_element = ResultElementTrans(rqs[0], element, index)
-        path_route_objects.append({"path-route-object": result_element.pathresult["path-route-objects"]})
-
-    path_properties["path-route-objects"] = path_route_objects
 
     final_json = {
         "gnpy-path-computation:responses": {

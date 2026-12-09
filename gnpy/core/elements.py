@@ -297,6 +297,8 @@ class Transceiver(_Node):
         :param spectral_info: An instance of SpectralInformation containing detailed receiver data and required OSNR.
         :type spectral_info: SpectralInformation
         """
+        self.remaining_margin = None
+        self.q_margin = None
         if array_contains_empty_dict(spectral_info.detailed_rx):
             if not (array_contains_none(spectral_info.required_osnr_db_01nm) or array_contains_none(self.snr_01nm)
                     or array_contains_none(self.total_penalty) or self.params.system_margin is None):
@@ -446,6 +448,11 @@ class Transceiver(_Node):
         """
         self.raw_snr_tot = None
         self.snr_tot_01nm = None
+        self.rx_power_dbm = None
+        self.remaining_margin = None
+        self.q_margin = None
+        self.penalties = {}
+        self.total_penalty = 0
         self.tx_power = spectral_info.tx_power
         self._calc_snr(spectral_info)
         self._calc_cd(spectral_info)

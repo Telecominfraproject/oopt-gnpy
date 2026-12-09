@@ -20,6 +20,8 @@ See: draft-ietf-teas-yang-path-computation-01.txt
 """
 
 from collections import OrderedDict
+from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import List, Union, Dict
 from logging import getLogger
 from copy import deepcopy
@@ -174,6 +176,23 @@ BLOCKING_NOMODE = ['NO_FEASIBLE_MODE', 'MODE_NOT_FEASIBLE']
 BLOCKING_NOSPECTRUM = ['NO_SPECTRUM', 'NOT_ENOUGH_RESERVED_SPECTRUM']
 
 
+@dataclass(frozen=True)
+class PropagationResult:
+    """Reporting values captured before the topology nodes are reused."""
+
+    hops: tuple
+    receiver: SimpleNamespace | None
+    details: tuple = ()
+    console: tuple = ()
+    transmission_hops: tuple = ()
+    transmission_metrics: tuple = ()
+
+
+def propagation_receiver(path):
+    """Return the receiver values from a captured result or a legacy path."""
+    return path.receiver if isinstance(path, PropagationResult) else path[-1]
+
+
 class ResultElement:
     def __init__(self, path_request, computed_path, reversed_computed_path=None):
         self.path_id = path_request.request_id
@@ -190,13 +209,16 @@ class ResultElement:
         """a function that builds path object for normal and blocking cases"""
         index = 0
         pro_list = []
-        for element in self.computed_path:
+        path = self.computed_path
+        hops = path.hops if isinstance(path, PropagationResult) else (
+            (element.uid, isinstance(element, elements.Transceiver)) for element in path)
+        for uid, is_transceiver in hops:
             temp = {
                 'path-route-object': {
                     'index': index,
                     'num-unnum-hop': {
-                        'node-id': element.uid,
-                        'link-tp-id': element.uid
+                        'node-id': uid,
+                        'link-tp-id': uid
                     }
                 }
             }
@@ -225,7 +247,7 @@ class ResultElement:
                 if self.path_request.M is not None or self.path_request.N is not None:
                     raise ServiceError('request {self.path_id} should not have label M and N values at this point.')
 
-            if isinstance(element, elements.Transceiver):
+            if is_transceiver:
                 temp = {
                     'path-route-object': {
                         'index': index,
@@ -244,42 +266,43 @@ class ResultElement:
         """a function that returns the path properties (metrics, crossed elements) into a dict"""
         def path_metric(pth, req):
             """creates the metrics dictionary"""
+            receiver = propagation_receiver(pth)
             return [
                 {
                     'metric-type': SNR_BW_STRING,
-                    'accumulative-value': round(mean(pth[-1].snr), 2)
+                    'accumulative-value': round(mean(receiver.snr), 2)
                 },
                 {
                     'metric-type': SNR_01NM_STRING,
-                    'accumulative-value': round(mean(pth[-1].snr_01nm), 2)
+                    'accumulative-value': round(mean(receiver.snr_01nm), 2)
                 },
                 {
                     'metric-type': OSNR_BW_STRING,
-                    'accumulative-value': round(mean(pth[-1].osnr_ase), 2)
+                    'accumulative-value': round(mean(receiver.osnr_ase), 2)
                 },
                 {
                     'metric-type': OSNR_01NM_STRING,
-                    'accumulative-value': round(mean(pth[-1].osnr_ase_01nm), 2)
+                    'accumulative-value': round(mean(receiver.osnr_ase_01nm), 2)
                 },
                 {
                     'metric-type': LOWER_SNR_STRING,
-                    'accumulative-value': round(min(pth[-1].snr_01nm), 2)
+                    'accumulative-value': round(min(receiver.snr_01nm), 2)
                 },
                 {
                     'metric-type': UPPER_SNR_STRING,
-                    'accumulative-value': round(max(pth[-1].snr_01nm), 2)
+                    'accumulative-value': round(max(receiver.snr_01nm), 2)
                 },
                 {
                     'metric-type': PDL_PENALTY_STRING,
-                    'accumulative-value': get_penalty_from_receiver(pth[-1], 'pdl')
+                    'accumulative-value': get_penalty_from_receiver(receiver, 'pdl')
                 },
                 {
                     'metric-type': CD_PENALTY_STRING,
-                    'accumulative-value': get_penalty_from_receiver(pth[-1], 'chromatic_dispersion')
+                    'accumulative-value': get_penalty_from_receiver(receiver, 'chromatic_dispersion')
                 },
                 {
                     'metric-type': PMD_PENALTY_STRING,
-                    'accumulative-value': get_penalty_from_receiver(pth[-1], 'pmd')
+                    'accumulative-value': get_penalty_from_receiver(receiver, 'pmd')
                 },
                 {
                     'metric-type': REF_POWER_STRING,
@@ -1157,7 +1180,7 @@ def deduplicate_disjunctions(disjn):
     return local_disjn
 
 
-def compute_path_with_disjunction(network, equipment, pathreqlist, pathlist, redesign=False):
+def compute_path_with_disjunction(network, equipment, pathreqlist, pathlist, redesign=False, *, capture=None):
     """use a list but a dictionnary might be helpful to find path based on request_id
 
     TODO change all these req, dsjct, res lists into dict !
@@ -1180,14 +1203,8 @@ def compute_path_with_disjunction(network, equipment, pathreqlist, pathlist, red
               + f'\twith path constraint: {[pathreq.source] + pathreq.nodes_list}'
         # # adding first node to be clearer on the output
 
-        # pathlist[i] contains the whole path information for request i
-        # last element is a transciver and where the result of the propagation is
-        # recorded.
-        # Important Note: since transceivers attached to roadms are actually logical
-        # elements to simulate performance, several demands having the same destination
-        # may use the same transponder for the performance simulation. This is why
-        # we use deepcopy: to ensure that each propagation is recorded and not overwritten
-        # reversed path is needed for correct spectrum assignment
+        # Requests can share a destination transceiver. Copy the path by default
+        # to keep each result independent, or capture report values before reuse.
         if redesign:
             # this is the legacy case where network was automatically redesigned using the
             # request channel as reference (nb and power used for amplifiers total power out)
@@ -1197,7 +1214,7 @@ def compute_path_with_disjunction(network, equipment, pathreqlist, pathlist, red
             network_nodes_for_redesign = pathlist[i] + reversed_path
             network_module.design_network(pathreq, network.subgraph(network_nodes_for_redesign), equipment,
                                           set_connector_losses=False, verbose=False)
-        total_path = deepcopy(pathlist[i])
+        total_path = pathlist[i] if capture is not None else deepcopy(pathlist[i])
         msg = msg + f'\n\tComputed path (roadms):{[e.uid for e in total_path  if isinstance(e, elements.Roadm)]}'
         LOGGER.info(msg)
         # for debug
@@ -1258,11 +1275,14 @@ def compute_path_with_disjunction(network, equipment, pathreqlist, pathlist, red
                     pathreq.offset_db = mode['equalization_offset_db']
                     pathreq.tx_power = tx_power
 
+            if capture is not None and total_path:
+                total_path = capture(total_path, pathreq)
+
             # reversed path is needed for correct spectrum assignment
             reversed_path = find_reversed_path(pathlist[i])
             if pathreq.bidir and pathreq.baud_rate is not None:
                 # Both directions requested, and a feasible mode was found
-                rev_p = deepcopy(reversed_path)
+                rev_p = reversed_path if capture is not None else deepcopy(reversed_path)
                 msg = f'\n\tPropagating Z to A direction {pathreq.destination} to {pathreq.source}\n' \
                       + f'\tPath (roadms) {[r.uid for r in rev_p if isinstance(r,elements.Roadm)]}\n'
                 LOGGER.info(msg)
@@ -1278,6 +1298,8 @@ def compute_path_with_disjunction(network, equipment, pathreqlist, pathlist, red
                     # TODO selection of mode should also be on reversed direction !!
                     if pathreq.blocking_reason is None:
                         pathreq.blocking_reason = 'MODE_NOT_FEASIBLE'
+                if capture is not None:
+                    propagated_reversed_path = capture(rev_p, pathreq)
             else:
                 propagated_reversed_path = []
         else:

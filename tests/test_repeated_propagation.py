@@ -12,9 +12,11 @@ from gnpy.core.elements import Edfa, Multiband_amplifier
 from gnpy.core.info import create_input_spectral_information
 from gnpy.core.network import design_network
 from gnpy.core.utils import dbm2watt
+from gnpy.tools.cli_utils import (capture_propagation, generate_final_json, prepare_detailed_path,
+                                   save_json_path_and_trans)
 from gnpy.tools.default_edfa_config import DEFAULT_EXTRA_CONFIG
-from gnpy.tools.json_io import _equipment_from_json, load_equipment, load_json, load_network, network_from_json
-from gnpy.tools.worker_utils import designed_network, planning
+from gnpy.tools.json_io import _equipment_from_json, load_equipment, load_json, load_network, network_from_json, save_gnpy_json
+from gnpy.tools.worker_utils import designed_network, planning, transmission_simulation
 
 
 def two_span_network():
@@ -149,3 +151,81 @@ def test_multiband_redesign_and_idle_band_after_saturation():
                 for band, amp in node.amplifiers.items()}
 
     assert settings(network) == settings(control_network)
+
+
+@pytest.mark.parametrize('redesign', [False, True])
+def test_service_results_survive_reuse_and_redesign(redesign):
+    data = {'path-request': [service('auto', None, bidir=True), service('fixed', 'B', power=0.0007)]}
+
+    def run(capture=None):
+        equipment, network = two_span_network()
+        designed_network(equipment, network)
+        return planning(network, equipment, data, redesign=redesign, capture=capture)
+
+    _, legacy, _, legacy_requests, _, legacy_results = run()
+    seen = []
+
+    def capture(path, req):
+        seen.append(tuple(path))
+        return capture_propagation(path, req, detailed=True)
+
+    _, paths, _, requests, _, results = run(capture)
+    assert len(seen) == 3
+    assert all(first is second for first, second in zip(seen[0], seen[2]))
+    assert legacy[0][-1] is not legacy[1][-1]
+    assert [r.json for r in results] == [r.json for r in legacy_results]
+    assert prepare_detailed_path(paths, requests) == prepare_detailed_path(legacy, legacy_requests)
+
+
+def test_power_sweep_results_survive_redesign(tmp_path):
+    def run(capture=None):
+        equipment, network = two_span_network()
+        equipment['SI']['default'].power_range_db = [-2, 2, 2]
+        _, req, reference = designed_network(equipment, network, 'trx A', 'trx B')
+        _, paths, powers, _ = transmission_simulation(equipment, network, req, reference, capture=capture)
+        return equipment, req, paths, powers
+
+    _, legacy_req, legacy, powers = run()
+    seen = []
+
+    def capture(path, req, index, count):
+        seen.append(tuple(path))
+        return capture_propagation(path, req, detailed=True, transmission=True, console_elements=path)
+
+    equipment, req, captured, captured_powers = run(capture)
+    assert captured_powers == powers == [-2, 0, 2]
+    assert len(seen) == 3
+    assert all(all(a is b for a, b in zip(seen[0], path)) for path in seen[1:])
+    assert len({id(path[-1]) for path in legacy}) == 3
+    for original, compact in zip(legacy, captured):
+        assert tuple(map(str, original)) == compact.console
+        assert generate_final_json([req], [compact]) == generate_final_json([legacy_req], [original])
+        assert prepare_detailed_path([compact], [req]) == prepare_detailed_path([original], [legacy_req])
+    output = tmp_path / 'sweep.json'
+    save_json_path_and_trans(output, captured, [req], equipment, 'Trans', None, None)
+    expected = tmp_path / 'expected.json'
+    save_gnpy_json(generate_final_json([req], legacy), expected)
+    assert load_json(output) == load_json(expected)
+    assert output.with_suffix('.xlsx').is_file()
+
+
+def test_power_mode_redesign_uses_current_target():
+    equipment, network = two_span_network()
+    _, _, reference = designed_network(equipment, network)
+    record = []
+
+    def capture(path, req):
+        record.append(tuple((amp.effective_gain, amp.applied_gain, amp.pin_db, amp.params.p_max)
+                            for amp in path if isinstance(amp, Edfa)))
+        return capture_propagation(path, req, detailed=True)
+
+    for name, power in [('low first', 0.0007), ('high', 0.003), ('low again', 0.0007)]:
+        reference.power = power
+        design_network(reference, network, equipment, verbose=False)
+        planning(network, equipment, {'path-request': [service(name, 'B', power=power)]}, capture=capture)
+
+    assert record[0] == record[2]
+    assert record[1] != record[0]
+    for propagation in record:
+        for target, applied, pin, maximum in propagation:
+            assert applied == pytest.approx(min(target, maximum - pin))

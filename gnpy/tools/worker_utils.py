@@ -144,13 +144,15 @@ def check_request_path_ids(rqs: List[PathRequest]):
         raise ValueError(msg)
 
 
-def planning(network: DiGraph, equipment: dict, data: dict, redesign: bool = False, user_policy: str = FIRST_FIT) \
+def planning(network: DiGraph, equipment: dict, data: dict, redesign: bool = False, user_policy: str = FIRST_FIT, *, capture=None) \
         -> Tuple[List[OMS], List, List, List[PathRequest], List[Disjunction], List[ResultElement]]:
     """Run planning
     data contain the service dict from json
     redesign True means that network is redesign using each request as reference channel
     when False it means that the design is made once and successive propagation use the settings
     computed with this design.
+    If supplied, capture(path, request) collects reporting values
+    before the same topology nodes are used for another propagation.
     """
     oms_list = build_oms_list(network, equipment)
     rqs = requests_from_json(data, equipment)
@@ -170,11 +172,7 @@ def planning(network: DiGraph, equipment: dict, data: dict, redesign: bool = Fal
     pths = compute_path_dsjctn(network, equipment, rqs, dsjn)
     logger.info('Propagating on selected path')
     propagatedpths, reversed_pths, reversed_propagatedpths = \
-        compute_path_with_disjunction(network, equipment, rqs, pths, redesign=redesign)
-    # Note that deepcopy used in compute_path_with_disjunction returns
-    # a list of nodes which are not belonging to network (they are copies of the node objects).
-    # so there can not be propagation on these nodes.
-
+        compute_path_with_disjunction(network, equipment, rqs, pths, redesign=redesign, capture=capture)
     # Allowed user_policy are first_fit and 2partition
     pth_assign_spectrum(pths, rqs, oms_list, reversed_pths,
                         policy=user_policy)
@@ -187,7 +185,8 @@ def planning(network: DiGraph, equipment: dict, data: dict, redesign: bool = Fal
     return oms_list, propagatedpths, reversed_propagatedpths, rqs, dsjn, result
 
 
-def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest, ref_req: PathRequest) \
+def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest, ref_req: PathRequest,
+                            *, capture=None) \
         -> Tuple[list, List[list], List[Union[float, int]], SpectralInformation]:
     """Run simulation and returms the propagation result for each power sweep iteration.
     Args:
@@ -201,7 +200,8 @@ def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest,
 
     Returns a tuple containing:
     - path: last propagated path. Power sweep is not possible with gain mode (as gain targets are used)
-    - propagations: list of propagated path for each power iteration
+    - propagations: a list of propagated paths or captured results for each power iteration
+      If supplied, capture(path, request, index, count) records results before the next redesign.
     - powers_dbm: list of power used for the power sweep
     - infos: last propagated spectral information
     """
@@ -229,7 +229,7 @@ def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest,
 
     propagations = []
     powers_dbm = []
-    for dp_db in power_range:
+    for index, dp_db in enumerate(power_range):
         ref_req.power = dbm2watt(pref_ch_db + dp_db)
         req.power = dbm2watt(p_ch_db + dp_db)
 
@@ -239,7 +239,7 @@ def transmission_simulation(equipment: dict, network: DiGraph, req: PathRequest,
             design_network(ref_req, network.subgraph(path), equipment, set_connector_losses=False, verbose=False)
 
         infos = propagate(path, req, equipment)
-        propagations.append(deepcopy(path))
+        propagations.append(deepcopy(path) if capture is None else capture(path, req, index, len(power_range)))
         powers_dbm.append(pref_ch_db + dp_db)
         logger.info('\nChannels propagating: (Input optical power deviation in span = '
                     + f'{pretty_summary_print(per_label_average(infos.delta_pdb_per_channel, infos.label))}dB,\n'

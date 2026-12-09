@@ -17,6 +17,7 @@ import logging
 
 from pathlib import Path
 import sys
+from functools import partial
 from typing import Union, List, Dict, Tuple
 from math import ceil
 from numpy import mean
@@ -37,7 +38,7 @@ from gnpy.tools.json_io import (load_equipments_and_configs, load_network, load_
                                 requests_from_json, load_initial_spectrum, DEFAULT_EQPT_CONFIG)
 from gnpy.tools.plots import plot_baseline, plot_results
 from gnpy.tools.worker_utils import designed_network, transmission_simulation, planning
-from gnpy.tools.cli_utils import save_json_path_and_trans
+from gnpy.tools.cli_utils import capture_propagation, capture_transmission, save_json_path_and_trans
 
 
 _logger = logging.getLogger(__name__)
@@ -487,7 +488,9 @@ def transmission_main_example(args: Union[List[str], None] = None):
                                                  initial_spectrum=initial_spectrum,
                                                  no_insert_edfas=args.no_insert_edfas,
                                                  service_req=rq)
-        path, propagations_for_path, powers_dbm, infos = transmission_simulation(equipment, network, req, ref_req)
+        capture = partial(capture_transmission, export=bool(args.output))
+        path, propagations_for_path, powers_dbm, infos = transmission_simulation(
+            equipment, network, req, ref_req, capture=capture)
     except exceptions.NetworkTopologyError as e:
         print(f'{ansi_escapes.red}Invalid network definition:{ansi_escapes.reset} {e}')
         sys.exit(1)
@@ -521,7 +524,7 @@ def transmission_main_example(args: Union[List[str], None] = None):
         else:
             print('\nPropagating in {ansi_escapes.cyan}gain mode{ansi_escapes.reset}: power cannot be set manually')
         if len(powers_dbm) == 1:
-            for elem in mypath:
+            for elem in mypath.console:
                 print(elem)
             if power_mode:
                 print(f'\nTransmission result for input optical power reference in span = {power_dbm:.2f} dBm:')
@@ -529,7 +532,7 @@ def transmission_main_example(args: Union[List[str], None] = None):
                 print('\nTransmission results:')
             print(f'  Final GSNR (0.1 nm): {ansi_escapes.cyan}{pretty_summary_print(per_label_average(destination.snr_01nm, infos.label))} dB{ansi_escapes.reset}')  # noqa E501
         else:
-            print(mypath[-1])
+            print(mypath.console[-1])
 
     if args.output:
         save_json_path_and_trans(args.output, propagations_for_path, [req], equipment,
@@ -624,7 +627,8 @@ def path_requests_run(args=None):
                              network=network, network_filename=args.topology)
         _data = requests_from_json(data, equipment)
         oms_list, propagatedpths, reversed_propagatedpths, rqs, dsjn, result = \
-            planning(network, equipment, data, redesign=args.redesign_per_request, user_policy=user_policy)
+            planning(network, equipment, data, redesign=args.redesign_per_request, user_policy=user_policy,
+                     capture=partial(capture_propagation, detailed=bool(args.output)))
     except exceptions.NetworkTopologyError as e:
         print(f'{ansi_escapes.red}Invalid network definition: {ansi_escapes.reset}{e}')
         sys.exit(1)
@@ -661,18 +665,18 @@ def path_requests_run(args=None):
         posnrb = None
         posnr = None
         if rev_pth and this_p:
-            psnrb = f'{round(mean(this_p[-1].snr), 2)} ({round(mean(rev_pth[-1].snr), 2)})'
-            psnr = f'{round(mean(this_p[-1].snr_01nm), 2)}' +\
-                f' ({round(mean(rev_pth[-1].snr_01nm), 2)})'
-            posnrb = f'{round(mean(this_p[-1].osnr_ase), 2)} ({round(mean(rev_pth[-1].osnr_ase), 2)})'
-            posnr = f'{round(mean(this_p[-1].osnr_ase_01nm), 2)}' +\
-                f' ({round(mean(rev_pth[-1].osnr_ase_01nm), 2)})'
+            psnrb = f'{round(mean(this_p.receiver.snr), 2)} ({round(mean(rev_pth.receiver.snr), 2)})'
+            psnr = f'{round(mean(this_p.receiver.snr_01nm), 2)}' +\
+                f' ({round(mean(rev_pth.receiver.snr_01nm), 2)})'
+            posnrb = f'{round(mean(this_p.receiver.osnr_ase), 2)} ({round(mean(rev_pth.receiver.osnr_ase), 2)})'
+            posnr = f'{round(mean(this_p.receiver.osnr_ase_01nm), 2)}' +\
+                f' ({round(mean(rev_pth.receiver.osnr_ase_01nm), 2)})'
 
         elif this_p:
-            psnrb = f'{round(mean(this_p[-1].snr), 2)}'
-            psnr = f'{round(mean(this_p[-1].snr_01nm), 2)}'
-            posnrb = f'{round(mean(this_p[-1].osnr_ase), 2)}'
-            posnr = f'{round(mean(this_p[-1].osnr_ase_01nm), 2)}'
+            psnrb = f'{round(mean(this_p.receiver.snr), 2)}'
+            psnr = f'{round(mean(this_p.receiver.snr_01nm), 2)}'
+            posnrb = f'{round(mean(this_p.receiver.osnr_ase), 2)}'
+            posnr = f'{round(mean(this_p.receiver.osnr_ase_01nm), 2)}'
 
         id_request = rqs[i].request_id[0:min(30, len(rqs[i].request_id))]
         if rqs[i].blocking_reason in BLOCKING_NOPATH:
