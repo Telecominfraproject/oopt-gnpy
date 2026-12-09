@@ -1,0 +1,67 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "9f02f623_7f8bda6e",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017895
+      },
+      "writtenOn": "2026-12-09T12:20:56Z",
+      "side": 1,
+      "message": "It would be good to remove the unused PyTorch import. The import blocks pytest, and the new indexing raises IndexError for those inputs when dispersion is tabulated.\n\nI also confirmed two pre-existing edge cases. With a single-channel spectrum, setting computed_number_of_channels\u003d1 raises ZeroDivisionError in both GGN methods. Fiber.beta3() emits a RankWarning when fitting a two-point fiber dispersion table.",
+      "revId": "8546e745f6a8c7239018f7951888a4f01f14fe19",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e5df2aac_fd65498c",
+        "filename": "gnpy/core/elements.py",
+        "patchSetId": 1
+      },
+      "lineNbr": 36,
+      "author": {
+        "id": 1017895
+      },
+      "writtenOn": "2026-12-09T12:20:56Z",
+      "side": 1,
+      "message": "This is probably a typo. Could we drop this unused import? It adds PyTorch dependency and breaks pytest.",
+      "range": {
+        "startLine": 36,
+        "startChar": 0,
+        "endLine": 36,
+        "endChar": 36
+      },
+      "revId": "8546e745f6a8c7239018f7951888a4f01f14fe19",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "6cc21fbf_334ebdf6",
+        "filename": "gnpy/core/elements.py",
+        "patchSetId": 1
+      },
+      "lineNbr": 1178,
+      "author": {
+        "id": 1017895
+      },
+      "writtenOn": "2026-12-09T12:20:56Z",
+      "side": 1,
+      "message": "With tabulated dispersion, this raises IndexError when the caller passes a scalar frequency or calls fiber.beta3() without arguments. For example, np.array(193.5e12)[0] fails because the array is 0-D. Could we use np.atleast_1d() here so both calls keep working?",
+      "range": {
+        "startLine": 1178,
+        "startChar": 63,
+        "endLine": 1178,
+        "endChar": 75
+      },
+      "revId": "8546e745f6a8c7239018f7951888a4f01f14fe19",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
