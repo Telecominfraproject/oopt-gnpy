@@ -880,9 +880,9 @@ class Roadm(_Node):
                 f_min = item['frequency-range']['lower-frequency']
                 f_max = item['frequency-range']['upper-frequency']
                 if (f_min is None or f_min <= frequency <= f_max):
-                    item[impairment] = item.get(impairment, RoadmImpairment.default_values[impairment])
-                    if item[impairment] is not None:
-                        result.append(item[impairment])
+                    value = item.get(impairment, RoadmImpairment.default_values[impairment])
+                    if value is not None:
+                        result.append(value)
                         break  # Stop searching after the first match for this frequency
         if result:
             return array(result)

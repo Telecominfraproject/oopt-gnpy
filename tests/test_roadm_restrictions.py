@@ -728,7 +728,9 @@ def test_impairment_initialization(path_type, type_variety, expected_pmd, expect
     roadm_config['params'] = merge_amplifier_restrictions(roadm_config['params'], extra_params)
     roadm = Roadm(**roadm_config)
     roadm.set_roadm_paths(from_degree='tata', to_degree='toto', path_type=path_type)
-    assert roadm.get_roadm_path(from_degree='tata', to_degree='toto').path_type == path_type
+    path = roadm.get_roadm_path(from_degree='tata', to_degree='toto')
+    assert path.path_type == path_type
+    profile = deepcopy(path.impairment.impairments)
     assert_allclose(roadm.get_impairment('roadm-pmd', freq, from_degree='tata', degree='toto'),
                     expected_pmd, rtol=1e-12)
     assert_allclose(roadm.get_impairment('roadm-pdl', freq, from_degree='tata', degree='toto'),
@@ -742,3 +744,5 @@ def test_impairment_initialization(path_type, type_variety, expected_pmd, expect
         else:
             assert_allclose(roadm.get_impairment('roadm-osnr', freq, from_degree='tata', degree='toto'),
                             expected_osnr, rtol=1e-12)
+    roadm.get_impairment('roadm-maxloss', freq, from_degree='tata', degree='toto')
+    assert path.impairment.impairments == profile
