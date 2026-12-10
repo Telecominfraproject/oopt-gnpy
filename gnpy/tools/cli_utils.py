@@ -456,7 +456,7 @@ def amp_string(element: elements.Edfa, tab: str = '\n\t-') -> str:
     :rtype: str
     """
     nf_values = []
-    if hasattr(element, "pch_out_dbm"):
+    if getattr(element, "pch_out_dbm", None) is not None:
         total_pch = pretty_summary_print(per_label_average(element.pch_out_dbm, element.propagated_labels))
     else:
         total_pch = None

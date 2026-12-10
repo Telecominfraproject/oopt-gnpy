@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from gnpy.core.elements import Edfa
+from gnpy.core.elements import Edfa, Multiband_amplifier
 from gnpy.core.info import create_input_spectral_information
 from gnpy.core.network import design_network
 from gnpy.core.utils import dbm2watt
 from gnpy.tools.default_edfa_config import DEFAULT_EXTRA_CONFIG
-from gnpy.tools.json_io import _equipment_from_json, load_json, network_from_json
+from gnpy.tools.json_io import _equipment_from_json, load_equipment, load_json, load_network, network_from_json
 from gnpy.tools.worker_utils import designed_network, planning
 
 
@@ -106,5 +106,46 @@ def test_gain_mode_redesign_uses_target_after_saturation():
     def settings(network):
         return {amp.uid: (amp.effective_gain, amp.params.type_variety, amp.out_voa)
                 for amp in network if isinstance(amp, Edfa)}
+
+    assert settings(network) == settings(control_network)
+
+
+def test_multiband_redesign_and_idle_band_after_saturation():
+    data = Path(__file__).parent / 'data'
+
+    def setup():
+        equipment = load_equipment(data / 'eqpt_config_multiband.json', DEFAULT_EXTRA_CONFIG)
+        equipment['Span']['default'].power_mode = False
+        network = load_network(data / 'testTopology_C+L.json', equipment)
+        _, _, reference = designed_network(equipment, network, no_insert_edfas=True)
+        return equipment, network, reference
+
+    equipment, network, reference = setup()
+    control_equipment, control_network, control_reference = setup()
+    multiband = next(node for node in network if isinstance(node, Multiband_amplifier)
+                     and len(node.amplifiers) > 1)
+    first, second = list(multiband.amplifiers.values())[:2]
+
+    def propagate_band(amp, power_dbm):
+        band = amp.params.bands[0]
+        start = (band['f_min'] + band['f_max']) / 2
+        si = create_input_spectral_information(f_min=start, f_max=start + 100e9, roll_off=0.15,
+                                               baud_rate=32e9, spacing=50e9, tx_osnr=40,
+                                               tx_power=dbm2watt(power_dbm))
+        multiband(si)
+
+    propagate_band(first, 22)
+    assert first.applied_gain < first.effective_gain
+    propagate_band(second, -20)
+    assert first.applied_gain is None and first.pout_db is None
+    assert second.applied_gain == pytest.approx(second.effective_gain)
+
+    design_network(reference, network, equipment, verbose=False)
+    design_network(control_reference, control_network, control_equipment, verbose=False)
+
+    def settings(network):
+        return {(node.uid, band): (amp.effective_gain, amp.params.type_variety, amp.out_voa)
+                for node in network if isinstance(node, Multiband_amplifier)
+                for band, amp in node.amplifiers.items()}
 
     assert settings(network) == settings(control_network)

@@ -1444,22 +1444,10 @@ class Edfa(_Node):
             super().__init__(*args, params=EdfaParams(**params), operational=EdfaOperational(**operational), **kwargs)
         except ParametersError as e:
             raise ParametersError(f'{kwargs["uid"]}: {e}') from e
-        self.interpol_dgt = None  # interpolated dynamic gain tilt defined per frequency on amp band
-        self.interpol_gain_ripple = None  # gain ripple
-        self.interpol_nf_ripple = None  # nf_ripple
-        self.channel_freq = None  # SI channel frequencies
-        # nf, gprofile, pin and pout attributes are set by interpol_params
-        self.nf = None  # dB edfa nf at operational.gain_target
-        self.gprofile = None
-        self.pin_db = None
-        self.nch = None
-        self.pout_db = None
         self.target_pch_out_dbm = None
         self.effective_pch_out_db = None
         self.passive = False
-        self.att_in = None
         self.effective_gain = self.operational.gain_target
-        self.applied_gain = None
         # self.operational.delta_p is defined by user for reference channel
         # self.delta_p is set with self.operational.delta_p, but it may be changed during design:
         # - if operational.delta_p is None, self.delta_p is computed at design phase
@@ -1471,6 +1459,24 @@ class Edfa(_Node):
         self.tilt_target = self.operational.tilt_target  # defined per lambda on the amp band
         self.out_voa = self.operational.out_voa
         self.in_voa = self.operational.in_voa
+        self._reset_propagation_results()
+
+    def _reset_propagation_results(self):
+        """Reset amplifier propagation results."""
+        self.interpol_dgt = None  # interpolated dynamic gain tilt defined per frequency on amp band
+        self.interpol_gain_ripple = None  # gain ripple
+        self.interpol_nf_ripple = None  # nf_ripple
+        self.channel_freq = None  # SI channel frequencies
+        # nf, gprofile, pin and pout attributes are set by interpol_params
+        self.nf = None  # dB edfa nf at operational.gain_target
+        self.gprofile = None
+        self.pin_db = None
+        self.nch = None
+        self.pout_db = None
+        self.att_in = None
+        self.applied_gain = None
+        self.slot_width = None
+        self.pch_out_dbm = None
         self.propagated_labels = [""]
 
     @property
@@ -1899,6 +1905,8 @@ class Multiband_amplifier(_Node):
             if si:
                 si = amp(si)
                 out_si.append(si)
+            else:
+                amp._reset_propagation_results()
         if not out_si:
             raise ValueError('Defined propagation band does not match amplifiers band.')
         return muxed_spectral_information(out_si)

@@ -1602,7 +1602,7 @@ def amp_dict(element: elements.Edfa) -> Dict:
     amplifier_info['p-in-dbm'] = round(element.pin_db, 3) if element.pin_db is not None else None
     amplifier_info['p-out-dbm'] = round(element.pout_db, 3) if element.pout_db is not None else None
 
-    if hasattr(element, "pch_out_dbm"):
+    if getattr(element, "pch_out_dbm", None) is not None:
         amplifier_info['p-out-per-ch-dbm'] = per_label_list(element.pch_out_dbm, element.propagated_labels)
     amplifier_info['nf_db'] = round(mean(element.nf), 2) if element.nf is not None else None
     amplifier_info['out-voa-db'] = round(element.out_voa, 2) if element.out_voa is not None else None
