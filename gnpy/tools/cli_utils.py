@@ -723,7 +723,8 @@ def save_json_path_and_trans(output_path: Path,
             msg = f'Saved JSON to {f"{prefix}.json"}'
             print(msg)
             _logger.info(msg)
-            result_file = save_path_array_to_xlsx(output_path, propagatedpths, rqs)
+            sweep_requests = rqs * len(propagatedpths) if len(rqs) == 1 else rqs
+            result_file = save_path_array_to_xlsx(output_path, propagatedpths, sweep_requests)
             msg = f'\nResults saved in {result_file}'
             print(msg)
             _logger.info(msg)

@@ -31,7 +31,8 @@ from gnpy.tools.json_io import load_network, load_equipment, requests_from_json,
 from gnpy.tools.service_sheet import read_service_sheet
 from gnpy.tools.xls_utils import read_xls
 from gnpy.tools.cli_utils import oms_summary, save_table_in_csv, oms_spectral_graph, prepare_detailed_path, \
-    write_path_xls
+    write_path_xls, save_json_path_and_trans
+from gnpy.tools.worker_utils import designed_network, transmission_simulation
 
 TEST_DIR = Path(__file__).parent
 DATA_DIR = TEST_DIR / 'data'
@@ -48,6 +49,24 @@ def pathrequest(pch_dbm, nb_channels):
         "nb_channel": nb_channels
     }
     return PathRequest(**params)
+
+
+def test_transmission_xlsx_contains_each_sweep_point(tmp_path):
+    equipment = load_equipment(DATA_DIR / 'eqpt_config.json', EXTRA_CONFIGS)
+    equipment['SI']['default'].power_range_db = [-2, 2, 2]
+    network = load_network(DATA_DIR / 'testTopology.xls', equipment)
+    _, req, reference = designed_network(equipment, network, 'trx Lannion_CAS', 'trx Rennes_STA')
+    _, paths, powers, _ = transmission_simulation(equipment, network, req, reference)
+    expected_snr = [round(path[-1].snr_01nm.mean(), 2) for path in paths]
+    assert powers == [-2, 0, 2]
+    assert len(set(expected_snr)) == len(powers)
+
+    output = tmp_path / 'sweep.xlsx'
+    save_json_path_and_trans(output, paths, [req], equipment, 'Trans', None, None)
+    sheet = read_xls(output, 'path detail')
+    assert [row[0] for row in sheet if row[0].startswith('request ')] == [f'request {req.request_id}'] * len(powers)
+    assert [row[0] for row in sheet if row[0].startswith('snr@0.1nm')] == [
+        f'snr@0.1nm : {snr} dB' for snr in expected_snr]
 
 
 @pytest.mark.parametrize('xls_input', [
