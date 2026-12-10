@@ -157,6 +157,8 @@ class Transceiver(_Node):
             _logger.critical(msg)
             raise ParametersError(msg) from e
 
+        self.raw_snr_tot = None
+        self.snr_tot_01nm = None
         self.osnr_ase_01nm = None
         self.osnr_ase = None
         self.osnr_nli = None
@@ -442,6 +444,8 @@ class Transceiver(_Node):
         :type spectral_info: SpectralInfomation)
         :return SpectralInformation: The updated spectral information object.
         """
+        self.raw_snr_tot = None
+        self.snr_tot_01nm = None
         self.tx_power = spectral_info.tx_power
         self._calc_snr(spectral_info)
         self._calc_cd(spectral_info)

@@ -493,6 +493,12 @@ def test_receiver_noise_contribution(key: str, rx_power: float, expected_snr: fl
     snr_after = trx2.snr_tot_01nm
     assert_allclose(snr_after, expected_snr, atol=1e-2)
 
+    spectral_info.detailed_rx = [{}] * spectral_info.number_of_channels
+    trx2(spectral_info, role=TransceiverRole.RECEIVER)
+    trx2.update_rx_snr(spectral_info)
+    assert trx2.raw_snr_tot is None
+    assert trx2.snr_tot_01nm is None
+
 
 def test_detailed_rx():
     (equipment, network) = \
