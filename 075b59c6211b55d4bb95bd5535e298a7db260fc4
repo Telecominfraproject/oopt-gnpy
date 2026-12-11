@@ -1,0 +1,67 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "9f9bae36_ee2ae986",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017895
+      },
+      "writtenOn": "2026-12-11T15:29:37Z",
+      "side": 1,
+      "message": "I ran the full test suite on patch set 5 and everything is green. It would be good to address the two linspace to preserve integer channel indices for number of channels hgher than 1.",
+      "revId": "075b59c6211b55d4bb95bd5535e298a7db260fc4",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "030cb934_aa4e39a3",
+        "filename": "gnpy/core/science_utils.py",
+        "patchSetId": 5
+      },
+      "lineNbr": 369,
+      "author": {
+        "id": 1017895
+      },
+      "writtenOn": "2026-12-11T15:29:37Z",
+      "side": 1,
+      "message": "linspace returns float. It would be good to keep the rounded integer indecies for this if branch.",
+      "range": {
+        "startLine": 369,
+        "startChar": 34,
+        "endLine": 369,
+        "endChar": 42
+      },
+      "revId": "075b59c6211b55d4bb95bd5535e298a7db260fc4",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "19ef2389_4d09319c",
+        "filename": "gnpy/core/science_utils.py",
+        "patchSetId": 5
+      },
+      "lineNbr": 394,
+      "author": {
+        "id": 1017895
+      },
+      "writtenOn": "2026-12-11T15:29:37Z",
+      "side": 1,
+      "message": "Same comment here",
+      "range": {
+        "startLine": 394,
+        "startChar": 34,
+        "endLine": 394,
+        "endChar": 42
+      },
+      "revId": "075b59c6211b55d4bb95bd5535e298a7db260fc4",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
