@@ -41,6 +41,30 @@
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "81fab8e3_7d3456fa",
+        "filename": "gnpy/core/science_utils.py",
+        "patchSetId": 5
+      },
+      "lineNbr": 369,
+      "author": {
+        "id": 1017876
+      },
+      "writtenOn": "2026-12-17T10:44:14Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "030cb934_aa4e39a3",
+      "range": {
+        "startLine": 369,
+        "startChar": 34,
+        "endLine": 369,
+        "endChar": 42
+      },
+      "revId": "075b59c6211b55d4bb95bd5535e298a7db260fc4",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "19ef2389_4d09319c",
@@ -54,6 +78,30 @@
       "writtenOn": "2026-12-11T15:29:37Z",
       "side": 1,
       "message": "Same comment here",
+      "range": {
+        "startLine": 394,
+        "startChar": 34,
+        "endLine": 394,
+        "endChar": 42
+      },
+      "revId": "075b59c6211b55d4bb95bd5535e298a7db260fc4",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "68a123a6_2f4c04e4",
+        "filename": "gnpy/core/science_utils.py",
+        "patchSetId": 5
+      },
+      "lineNbr": 394,
+      "author": {
+        "id": 1017876
+      },
+      "writtenOn": "2026-12-17T10:44:14Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "19ef2389_4d09319c",
       "range": {
         "startLine": 394,
         "startChar": 34,
