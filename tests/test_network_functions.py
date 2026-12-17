@@ -17,7 +17,7 @@ from copy import deepcopy
 
 from gnpy.core.exceptions import NetworkTopologyError, ConfigurationError
 from gnpy.core.network import span_loss, build_network, select_edfa, get_node_restrictions, \
-    estimate_srs_power_deviation, add_missing_elements_in_network, get_next_node, \
+    estimate_srs_power_deviation, add_missing_elements_in_network, add_missing_fiber_attributes, get_next_node, \
     design_network, get_oms_edge_list, get_oms_edge_list_from_egress
 from gnpy.tools.json_io import load_equipment, load_network, network_from_json, load_json
 from gnpy.tools.cli_examples import load_common_data
@@ -1221,3 +1221,75 @@ def test_booster_insertion_remaps_degree_association():
         ingress = _fiber_uid(CASE7, 'B', 'A', index)
         expected[_booster_uid(roadm_uid, egress)] = f'Edfa_preamp_{roadm_uid}_from_{ingress}'
     assert node.degree_association == expected
+
+
+def test_add_missing_elements_collects_errors():
+    """Verify add_missing_elements_in_network collects all topology errors without crashing."""
+    equipment = load_equipment(EQPT_FILENAME, EXTRA_CONFIGS)
+    json_data = {
+        'elements': [
+            {'uid': 'roadm SITE1', 'type': 'Roadm'},
+            {
+                'uid': 'fiber A',
+                'type': 'Fiber',
+                'type_variety': 'SSMF',
+                'params': {'length': 80, 'loss_coef': 0.2, 'length_units': 'km'},
+            },
+            {
+                'uid': 'fiber B',
+                'type': 'Fiber',
+                'type_variety': 'SSMF',
+                'params': {'length': 80, 'loss_coef': 0.2, 'length_units': 'km'},
+            },
+        ],
+        'connections': [
+            {'from_node': 'fiber B', 'to_node': 'roadm SITE1'},
+            {'from_node': 'roadm SITE1', 'to_node': 'fiber A'},
+        ],
+    }
+    network = network_from_json(json_data, equipment)
+    with pytest.raises(NetworkTopologyError) as exc_info:
+        add_missing_elements_in_network(network, equipment)
+
+    expected = (
+        ' - Fiber fiber B is not properly connected, please check network topology\n'
+        ' - Fiber fiber A is not properly connected, please check network topology'
+    )
+    assert str(exc_info.value) == expected
+
+
+def test_add_missing_fiber_attributes_collects_errors():
+    """Verify add_missing_fiber_attributes collects all topology errors without crashing."""
+    equipment = load_equipment(EQPT_FILENAME, EXTRA_CONFIGS)
+    json_data = {
+        'elements': [
+            {'uid': 'roadm SITE1', 'type': 'Roadm'},
+            {
+                'uid': 'fiber A',
+                'type': 'Fiber',
+                'type_variety': 'SSMF',
+                'params': {'length': 80, 'loss_coef': 0.2, 'length_units': 'km'},
+            },
+            {
+                'uid': 'fiber B',
+                'type': 'Fiber',
+                'type_variety': 'SSMF',
+                'params': {'length': 80, 'loss_coef': 0.2, 'length_units': 'km'},
+            },
+            {'uid': 'edfa B', 'type': 'Edfa'},
+        ],
+        'connections': [
+            {'from_node': 'fiber A', 'to_node': 'roadm SITE1'},
+            {'from_node': 'fiber B', 'to_node': 'edfa B'},
+        ],
+    }
+    network = network_from_json(json_data, equipment)
+    with pytest.raises(NetworkTopologyError) as exc_info:
+        add_missing_fiber_attributes(network, equipment)
+
+    expected = (
+        ' - Fiber fiber A is not properly connected, please check network topology\n'
+        ' - Fiber fiber B is not properly connected, please check network topology\n'
+        ' - Edfa edfa B is not properly connected, please check network topology'
+    )
+    assert str(exc_info.value) == expected

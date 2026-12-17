@@ -2152,19 +2152,19 @@ def add_missing_elements_in_network(network: DiGraph, equipment: dict):
     roadms = [r for r in network.nodes() if isinstance(r, elements.Roadm)]
     collect_errors = []
     for roadm in roadms:
-        try:
-            add_roadm_preamp(network, roadm)
-            add_roadm_booster(network, roadm)
-        except NetworkTopologyError as e:
-            collect_errors.append(e.args)
+        for fn in (add_roadm_preamp, add_roadm_booster):
+            try:
+                fn(network, roadm)
+            except NetworkTopologyError as e:
+                collect_errors.append(str(e))
     fibers = [f for f in network.nodes() if isinstance(f, elements.Fiber)]
     for fiber in fibers:
         try:
             add_inline_amplifier(network, fiber)
         except NetworkTopologyError as e:
-            collect_errors.append(e.args)
+            collect_errors.append(str(e))
     if collect_errors:
-        raise NetworkTopologyError(_format_items(collect_errors))
+        raise NetworkTopologyError(_format_items(list(dict.fromkeys(collect_errors))))
 
 
 def add_missing_fiber_attributes(network: DiGraph, equipment: dict):
@@ -2195,13 +2195,13 @@ def add_missing_fiber_attributes(network: DiGraph, equipment: dict):
                   and has_roadm_in_predecessors(f, network) and has_roadm_in_successors(f, network)]
     except NetworkTopologyError:
         for node in network.nodes():
-            try:
-                has_roadm_in_predecessors(node, network)
-                has_roadm_in_successors(node, network)
-            except NetworkTopologyError as e:
-                collect_errors.append(e.args)
+            for fn in (has_roadm_in_predecessors, has_roadm_in_successors):
+                try:
+                    fn(node, network)
+                except NetworkTopologyError as e:
+                    collect_errors.append(str(e))
     if collect_errors:
-        raise NetworkTopologyError(_format_items(collect_errors))
+        raise NetworkTopologyError(_format_items(list(dict.fromkeys(collect_errors))))
     add_fiber_padding(network, fibers, default_span_data.padding, equipment)
 
 
