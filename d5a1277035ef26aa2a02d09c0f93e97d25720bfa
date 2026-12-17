@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e78c05cb_93a7d780",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 6
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039930
+      },
+      "writtenOn": "2026-12-17T08:27:28Z",
+      "side": 1,
+      "message": "All the changes look good to me. They are helpful and solve bugs.\nI have run all the test suite and the tests are correct.\nThere is just a minor annotation topic, you define three ILA helpers (lines 987,997 and 1021) in which you have DefaultDict[str, list]. In other places you have used DefaultDict[str, List[str]]. The only difference is that list is generic and List[str] is parametrized.... For the use case I guess there is no issue with both...  but you know better than me :-)",
+      "revId": "d5a1277035ef26aa2a02d09c0f93e97d25720bfa",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
