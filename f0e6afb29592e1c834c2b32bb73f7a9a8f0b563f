@@ -16,6 +16,23 @@
       "message": "Verified passing in fork GitHub Actions (flake8, tox py311/py312-cover/py313, docs, Docker, Windows 3.11–3.13, macOS-15 3.12–3.13, macOS-26 3.13; macos-26/3.12 was queue-cancelled before starting): https://github.com/AKG451/oopt-gnpy/actions/runs/50094968449",
       "revId": "f0e6afb29592e1c834c2b32bb73f7a9a8f0b563f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "f6ff2093_d84bc4ca",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-17T16:44:15Z",
+      "side": 1,
+      "message": "thanks for this change! I ll review it beginning of January (I will be out of office until 03/01/2026)",
+      "revId": "f0e6afb29592e1c834c2b32bb73f7a9a8f0b563f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
   ]
 }
