@@ -1,7 +1,7 @@
 gnpy is written and maintained by the Telecom Infra Project with work
 contributed by the following TIP members.
 
-To learn how to contribute, please see CONTRIBUTING.md
+To learn how to contribute, please see `Onboarding guide <https://github.com/Telecominfraproject/oopt-gnpy/wiki/Onboarding-Guide>`_.
 
 (*in alphabetical order*)
 
