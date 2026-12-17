@@ -1093,9 +1093,7 @@ def requests_aggregation(pathreqlist, disjlist):
                     if req.request_id in this_d.disjunctions_req:
                         this_d.disjunctions_req.remove(req.request_id)
                         this_d.disjunctions_req.append(this_r.request_id)
-                for this_d in disjlist:
-                    if temp_r_id in this_d.disjunctions_req:
-                        disjlist.remove(this_d)
+                disjlist[:] = [this_d for this_d in disjlist if temp_r_id not in this_d.disjunctions_req]
                 break
     return local_list, disjlist
 
@@ -1150,12 +1148,13 @@ def correct_json_route_list(network, pathreqlist):
 
 def deduplicate_disjunctions(disjn):
     """clean disjunctions to remove possible repetition"""
-    local_disjn = disjn.copy()
-    for elem in local_disjn:
-        for dis_elem in local_disjn:
-            if set(elem.disjunctions_req) == set(dis_elem.disjunctions_req) and \
-                    elem.disjunction_id != dis_elem.disjunction_id:
-                local_disjn.remove(dis_elem)
+    seen_reqs = set()
+    local_disjn = []
+    for elem in disjn:
+        req_set = frozenset(elem.disjunctions_req)
+        if req_set not in seen_reqs:
+            seen_reqs.add(req_set)
+            local_disjn.append(elem)
     return local_disjn
 
 

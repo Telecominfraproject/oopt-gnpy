@@ -19,7 +19,8 @@ from gnpy.core.exceptions import ServiceError, DisjunctionError
 from gnpy.core.utils import automatic_nch, dbm2watt
 from gnpy.core.elements import Roadm
 from gnpy.topology.request import (compute_path_dsjctn, isdisjoint, find_reversed_path, PathRequest,
-                                   correct_json_route_list, requests_aggregation, Disjunction)
+                                   correct_json_route_list, requests_aggregation, deduplicate_disjunctions,
+                                   Disjunction)
 from gnpy.topology.spectrum_assignment import build_oms_list
 from gnpy.tools.json_io import requests_from_json, load_requests, load_network, load_equipment, \
     disjunctions_from_json, load_json
@@ -338,3 +339,43 @@ def test_aggregation(ids, modes, req_n, req_m, disjunction, final_ids, final_ns,
         assert requests[i].M == final_m
         assert requests[i].path_bandwidth == final_path_bandwidth
         i += 1
+
+
+def test_deduplicate_disjunctions_multiple_duplicates():
+    """Verify deduplicate_disjunctions removes all duplicates regardless of count or id."""
+    base = {'relaxable': False, 'link_diverse': True, 'node_diverse': True}
+    disjunctions = [
+        Disjunction(disjunction_id=1, disjunctions_req=['a', 'b'], **base),
+        Disjunction(disjunction_id=2, disjunctions_req=['b', 'a'], **base),
+        Disjunction(disjunction_id=3, disjunctions_req=['c', 'd'], **base),
+        Disjunction(disjunction_id=4, disjunctions_req=['a', 'b'], **base),
+        Disjunction(disjunction_id=4, disjunctions_req=['b', 'a'], **base),
+    ]
+    result = deduplicate_disjunctions(disjunctions)
+    assert [d.disjunction_id for d in result] == [1, 3]
+    assert [d.disjunctions_req for d in result] == [['a', 'b'], ['c', 'd']]
+
+
+def test_aggregation_removes_all_stale_disjunctions(request_set):
+    """Verify requests_aggregation removes every disjunction referencing the merged request id."""
+    equipment = load_equipment(EQPT_LIBRARY_NAME, EXTRA_CONFIGS)
+    trx_params = trx_mode_params(equipment, request_set['trx_type'], 'mode 1', True)
+    requests = []
+    for req_id, n_val in (('a', 0), ('b', 16)):
+        params = dict(request_set, **trx_params)
+        params['request_id'] = req_id
+        params['trx_mode'] = 'mode 1'
+        params['effective_freq_slot'] = [{'N': n_val, 'M': 8}]
+        requests.append(PathRequest(**params))
+
+    base = {'relaxable': False, 'link_diverse': True, 'node_diverse': True}
+    disjunctions = [
+        Disjunction(disjunction_id=0, disjunctions_req=['a', 'd'], **base),
+        Disjunction(disjunction_id=1, disjunctions_req=['a', 'e'], **base),
+        Disjunction(disjunction_id=2, disjunctions_req=['b', 'd'], **base),
+        Disjunction(disjunction_id=3, disjunctions_req=['b', 'e'], **base),
+    ]
+    agg_reqs, agg_disj = requests_aggregation(requests, disjunctions)
+    assert [r.request_id for r in agg_reqs] == ['b | a']
+    assert [d.disjunction_id for d in agg_disj] == [0, 1]
+    assert [set(d.disjunctions_req) for d in agg_disj] == [{'b | a', 'd'}, {'b | a', 'e'}]
