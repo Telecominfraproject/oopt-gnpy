@@ -9,6 +9,7 @@ To learn how to contribute, please see CONTRIBUTING.md
 - Anders Lindgren (Telia Company) <Anders.X.Lindgren@teliacompany.com>
 - Andrea D'Amico (NEC) <adamico@nec-labs.com>
 - Arturo Mayoral (Telecom Infra Project) <amayoral@telecominfraproject.com>
+- Aryan K. Gupta <akg451154@gmail.com>
 - Brian Taylor (Facebook) <briantaylor@fb.com>
 - David Boertjes (Ciena) <dboertje@ciena.com>
 - Diego Landa (Facebook) <dlanda@fb.com>
