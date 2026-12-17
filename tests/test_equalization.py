@@ -792,13 +792,15 @@ def test_power_offset_trx_equalization_p(slot_width, value):
      ('target_psd_out_mWperGHz', power_dbm_to_psd_mw_ghz(-20, 64e9)),
      ('target_out_mWperSlotWidth', power_dbm_to_psd_mw_ghz(-20, 50e9))])
 @pytest.mark.parametrize('slot_width, value, expected_mode', [(75e9, 3.0, 'mode 3')])
+@pytest.mark.parametrize('tx_power_dbm', [None, 0.0])
 def test_power_offset_automatic_mode_selection(slot_width, value, equalization,
-                                               target_value, expected_mode):
+                                               target_value, expected_mode, tx_power_dbm):
     """Check that the same result is obtained if the mode is user defined or if it is
     automatically selected
     """
     equipment = load_equipment(EQPT_FILENAME, EXTRA_CONFIGS)
     trx = transceiver(slot_width, value)
+    trx['mode'][1]['tx-channel-power-max-dbm'] = tx_power_dbm
     equipment['Transceiver'][trx['type_variety']] = Transceiver(**trx)
     setattr(equipment['Roadm']['default'], 'target_pch_out_db', None)
     setattr(equipment['Roadm']['default'], equalization, target_value)
@@ -839,6 +841,7 @@ def test_power_offset_automatic_mode_selection(slot_width, value, equalization,
                     "trx_type": "test_offset",
                     "trx_mode": "mode 3",
                     "spacing": 75000000000.0,
+                    "output-power": 0.002,
                     "path_bandwidth": 100000000000.0
                 }
             },
@@ -855,6 +858,7 @@ def test_power_offset_automatic_mode_selection(slot_width, value, equalization,
                     "technology": "flexi-grid",
                     "trx_type": "test_offset",
                     "spacing": 75000000000.0,
+                    "output-power": 0.002,
                     "path_bandwidth": 100000000000.0
                 }
             },
@@ -865,7 +869,9 @@ def test_power_offset_automatic_mode_selection(slot_width, value, equalization,
     path_expected = compute_constrained_path(network, imposed_req)
     _ = propagate(path_expected, imposed_req, equipment)
     path = compute_constrained_path(network, free_req)
-    _, mode, _ = propagate_and_optimize_mode(path, free_req, equipment)
+    _, mode, actual_tx_power = propagate_and_optimize_mode(path, free_req, equipment)
+    expected_tx_power = free_req.power if tx_power_dbm is None else dbm2watt(tx_power_dbm)
+    assert actual_tx_power == pytest.approx(expected_tx_power)
     assert mode['format'] == expected_mode
     assert_allclose(path_expected[-1].snr_01nm, path[-1].snr_01nm, rtol=1e-5)
 
