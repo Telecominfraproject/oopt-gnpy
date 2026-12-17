@@ -16,6 +16,23 @@
       "message": "this looks good to me, good catch ! thanks!",
       "revId": "8a8c269b620b327f715d173b2134c1b78bd3f35f",
       "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "92554870_c41363e9",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1017751
+      },
+      "writtenOn": "2026-12-17T16:21:11Z",
+      "side": 1,
+      "message": "Regarding the signature of your commits: we welcome AI-assisted contributions, but the AI tool should not be listed with a Co-authored-by trailer. We recommend using an Assisted-by: \u003ctool\u003e trailer instead. Could you please amend your commit messages accordingly?",
+      "revId": "8a8c269b620b327f715d173b2134c1b78bd3f35f",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
     }
   ]
 }
