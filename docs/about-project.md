@@ -15,8 +15,25 @@ We encourage all interested people outside the TIP to [join the project](https:/
 To get involved, please contact [Esther Le Rouzic](mailto:esther.lerouzic@orange.com) or
 [Andrea d'Amico](mailto:adamico@nec-labs.com) or [Gert Grammel](mailto:ggrammel@juniper.net).
 
-`gnpy` contributions are currently limited to members of [TIP](http://telecominfraproject.com).
-Membership is free and open to all.
+### Contributor License Agreement (CLA)
+
+TIP membership is no longer required to contribute to `gnpy`. Instead, each contributor must sign the [TIP Software Contribution License Agreement (CLA)](https://github.com/Telecominfraproject/oopt-gnpy/wiki/TIP-Software-Contribution-License-Agreement-(CLA)) before their first contribution.
+
+- Individuals and company employees can both sign the CLA.
+- To sign, complete the document and email a PDF copy to oopt@telecominfraproject.com, with support@telecominfraproject.com in copy.
+- A single CLA covers all GNPy repositories listed below. No new CLA is needed when a repository is added.
+- Signed CLAs are stored in TIP legal repositories, accessible only to TIP staff and Board members.
+- The CLA itself does not require approval. Contributions are reviewed and approved by the GNPy Project Steering Committee (PSC) members or Authorized Software Maintainers.
+
+### Covered repositories
+
+- [oopt-gnpy](https://github.com/Telecominfraproject/oopt-gnpy)
+- [oopt-gnpy-api](https://github.com/Telecominfraproject/oopt-gnpy-api)
+- [oopt-gnpy-libyang](https://github.com/Telecominfraproject/oopt-gnpy-libyang)
+
+This list is updated whenever a new repository is added to the project.
+
+### Submitting contributions
 
 See the [Onboarding Guide](https://github.com/Telecominfraproject/gnpy/wiki/Onboarding-Guide) for specific details on code contributions, or just [upload patches to our Gerrit](https://review.gerrithub.io/Documentation/intro-gerrit-walkthrough-github.html).
 Here is [what we are currently working on](https://review.gerrithub.io/q/project:Telecominfraproject/oopt-gnpy+status:open).
