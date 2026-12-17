@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "23f50987_b9e5e548",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1040251
+      },
+      "writtenOn": "2026-12-17T15:43:55Z",
+      "side": 1,
+      "message": "Verified passing in fork GitHub Actions (flake8, tox py311/py312-cover, docs, Docker, Windows, macOS-26; macos-15 was queue-cancelled before starting): https://github.com/AKG451/oopt-gnpy/actions/runs/50088338699",
+      "revId": "7755e4bf9f774f324089cb709a9b1c878f2dc490",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
