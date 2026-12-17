@@ -315,7 +315,7 @@ def build_oms_list(network: DiGraph, equipment: dict) -> List[OMS]:
     oms_list = []
     # identify all vertices of OMS: of course ROADM, but aso links to external chassis transponders
     oms_vertices = [n for n in network.nodes() if isinstance(n, Roadm)] +\
-                   [n for n in network.nodes() if isinstance(n, Transceiver)
+                   [n for n in network.nodes() if isinstance(n, Transceiver) and network.out_degree(n) > 0
                     and not isinstance(next(network.successors(n)), Roadm)]
     # determine the size of the bitmap common to all the omses: find min and max frequencies of all amps
     # in the network. These gives the band not the center frequency. Then we use a reference channel
