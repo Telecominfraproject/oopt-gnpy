@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "776c6ab7_28336804",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1039256
+      },
+      "writtenOn": "2026-12-20T16:40:06Z",
+      "side": 1,
+      "message": "removed the unused import",
+      "revId": "ec9d71e5a076b894a7cc24a29252acf48c19ed5a",
+      "serverId": "d5d70762-12d0-45a1-890d-524b12d3f735"
+    }
+  ]
+}
