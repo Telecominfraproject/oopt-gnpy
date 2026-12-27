@@ -495,3 +495,14 @@ def test_reversed_direction(equipment, setup, requests, services):
                       f'{this_path[len(this_path)-j-1].oms.spectrum_bitmap.bitmap[imin:imax]}')
                 assert elem.oms.spectrum_bitmap.bitmap[imin:imax] == \
                     this_path[len(this_path) - j - 1].oms.spectrum_bitmap.bitmap[imin:imax]
+
+
+def test_build_oms_list_dangling_transceiver(equipment):
+    """A transceiver with no outgoing connection must not crash build_oms_list."""
+    network = load_network(NETWORK_FILENAME, equipment)
+    dangling = Transceiver(uid='dangling trx')
+    roadm = next(n for n in network.nodes() if isinstance(n, Roadm))
+    network.add_node(dangling)
+    network.add_edge(roadm, dangling)
+    oms_list = build_oms_list(network, equipment)
+    assert oms_list

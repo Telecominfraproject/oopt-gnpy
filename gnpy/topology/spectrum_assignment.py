@@ -316,7 +316,7 @@ def build_oms_list(network: DiGraph, equipment: dict) -> List[OMS]:
     # identify all vertices of OMS: of course ROADM, but aso links to external chassis transponders
     oms_vertices = [n for n in network.nodes() if isinstance(n, Roadm)] +\
                    [n for n in network.nodes() if isinstance(n, Transceiver)
-                    and not isinstance(next(network.successors(n)), Roadm)]
+                    and not isinstance(next(iter(network.successors(n)), None), Roadm)]
     # determine the size of the bitmap common to all the omses: find min and max frequencies of all amps
     # in the network. These gives the band not the center frequency. Then we use a reference channel
     # slot width (50GHz) to set the f_min, f_max
