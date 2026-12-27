@@ -37,3 +37,4 @@ To learn how to contribute, please see `Onboarding guide <https://github.com/Tel
 - Stefan Melin (Telia Company) <Stefan.Melin@teliacompany.com>
 - Vittorio Curri (Politecnico di Torino) <vittorio.curri@polito.it>
 - Xufeng Liu (Jabil) <xufeng_liu@jabil.com>
+- Lei Chen (Soochow University) <1410287178@qq.com>
